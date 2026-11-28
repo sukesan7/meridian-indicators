@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="450" viewBox="0 0 1600 450" role="img" aria-labelledby="title desc">
+  <title id="title">Meridian Indicators by Vaelorn Research</title>
+  <desc id="desc">Dark navy financial research banner with violet orbital geometry and a stylized price chart.</desc>
+  <defs>
+    <linearGradient id="bg" x1="0" x2="1" y1="0" y2="1"><stop stop-color="#090E17"/><stop offset="1" stop-color="#15142A"/></linearGradient>
+    <linearGradient id="violet" x1="0" x2="1"><stop stop-color="#C4B5FD"/><stop offset="1" stop-color="#8B5CF6"/></linearGradient>
+    <pattern id="grid" width="56" height="56" patternUnits="userSpaceOnUse"><path d="M56 0H0V56" stroke="#334155" stroke-opacity=".38" fill="none"/></pattern>
+    <clipPath id="chart"><rect x="890" y="49" width="646" height="352" rx="10"/></clipPath>
+  </defs>
+  <rect width="1600" height="450" rx="22" fill="url(#bg)"/>
+  <rect x="1" y="1" width="1598" height="448" rx="21" fill="none" stroke="#334155"/>
+  <g transform="translate(74 62)">
+    <circle cx="24" cy="24" r="23" fill="none" stroke="#8B5CF6" stroke-width="2"/>
+    <ellipse cx="24" cy="24" rx="11" ry="23" fill="none" stroke="#C4B5FD" stroke-width="1.7" transform="rotate(32 24 24)"/>
+    <path d="M1 24h46M24 1v46" stroke="#8B5CF6" stroke-width="1" opacity=".6"/>
+    <text x="67" y="31" fill="#C4B5FD" font-family="Arial, sans-serif" font-size="21" font-weight="700" letter-spacing="5">VAELORN RESEARCH</text>
+  </g>
+  <text x="72" y="199" fill="#F8FAFC" font-family="Arial, sans-serif" font-size="82" font-weight="700" letter-spacing="-3">Meridian</text>
+  <text x="72" y="278" fill="url(#violet)" font-family="Arial, sans-serif" font-size="79" font-weight="700" letter-spacing="-3">Indicators</text>
+  <text x="76" y="332" fill="#94A3B8" font-family="Arial, sans-serif" font-size="24">Market structure · Context · Execution research</text>
+  <path d="M76 371H767" stroke="#334155"/>
+  <text x="76" y="399" fill="#C4B5FD" font-family="Arial, sans-serif" font-size="15" letter-spacing="2">OPEN SOURCE  /  PINE + TYPESCRIPT</text>
+  <g clip-path="url(#chart)">
+    <rect x="890" y="49" width="646" height="352" fill="#090E17"/>
+    <rect x="890" y="49" width="646" height="352" fill="url(#grid)"/>
+    <rect x="902" y="112" width="622" height="26" fill="#F87171" opacity=".10"/>
+    <rect x="902" y="292" width="622" height="26" fill="#2DD4BF" opacity=".12"/>
+    <path d="M902 125H1524M902 305H1524" stroke="#94A3B8" opacity=".7" stroke-dasharray="7 7"/>
+    <path d="M905 324 C975 315 1010 290 1070 279 S1175 240 1220 234 S1325 197 1370 180 S1460 159 1525 144" fill="none" stroke="#8B5CF6" stroke-width="3" opacity=".9"/>
+    <g stroke-width="2" stroke-linecap="round">
+      <path d="M925 272V321" stroke="#2DD4BF"/><rect x="919" y="282" width="12" height="28" fill="#2DD4BF"/>
+      <path d="M958 269V313" stroke="#F87171"/><rect x="952" y="282" width="12" height="18" fill="#F87171"/>
+      <path d="M991 252V315" stroke="#2DD4BF"/><rect x="985" y="268" width="12" height="32" fill="#2DD4BF"/>
+      <path d="M1024 258V295" stroke="#F87171"/><rect x="1018" y="268" width="12" height="10" fill="#F87171"/>
+      <path d="M1057 235V289" stroke="#2DD4BF"/><rect x="1051" y="248" width="12" height="30" fill="#2DD4BF"/>
+      <path d="M1090 232V276" stroke="#F87171"/><rect x="1084" y="248" width="12" height="15" fill="#F87171"/>
+      <path d="M1123 219V278" stroke="#2DD4BF"/><rect x="1117" y="229" width="12" height="34" fill="#2DD4BF"/>
+      <path d="M1156 216V258" stroke="#F87171"/><rect x="1150" y="229" width="12" height="12" fill="#F87171"/>
+      <path d="M1189 225V268" stroke="#F87171"/><rect x="1183" y="241" width="12" height="16" fill="#F87171"/>
+      <path d="M1222 204V270" stroke="#2DD4BF"/><rect x="1216" y="214" width="12" height="43" fill="#2DD4BF"/>
+      <path d="M1255 186V229" stroke="#2DD4BF"/><rect x="1249" y="199" width="12" height="15" fill="#2DD4BF"/>
+      <path d="M1288 183V234" stroke="#F87171"/><rect x="1282" y="199" width="12" height="18" fill="#F87171"/>
+      <path d="M1321 167V228" stroke="#2DD4BF"/><rect x="1315" y="177" width="12" height="40" fill="#2DD4BF"/>
+      <path d="M1354 164V200" stroke="#F87171"/><rect x="1348" y="177" width="12" height="10" fill="#F87171"/>
+      <path d="M1387 134V202" stroke="#2DD4BF"/><rect x="1381" y="150" width="12" height="37" fill="#2DD4BF"/>
+      <path d="M1420 140V182" stroke="#F87171"/><rect x="1414" y="150" width="12" height="15" fill="#F87171"/>
+      <path d="M1453 111V176" stroke="#2DD4BF"/><rect x="1447" y="124" width="12" height="41" fill="#2DD4BF"/>
+      <path d="M1486 108V157" stroke="#F87171"/><rect x="1480" y="124" width="12" height="20" fill="#F87171"/>
+    </g>
+    <text x="912" y="77" font-family="Arial, sans-serif" font-size="13" letter-spacing="2" fill="#94A3B8">ILLUSTRATIVE MARKET STRUCTURE</text>
+  </g>
+  <rect x="890" y="49" width="646" height="352" rx="10" fill="none" stroke="#334155"/>
+</svg>

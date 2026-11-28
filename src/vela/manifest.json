@@ -1,0 +1,17 @@
+{
+  "platform": "vela-sdk",
+  "target_sdk_version": "0.10.19",
+  "release": "0.0.1-preview",
+  "license": "MPL-2.0",
+  "registration": "register.ts",
+  "indicators": [
+    { "legacy_id": "futures-levels", "native_id": "meridian.futures-levels-preview", "status": "partial-preview", "scope": "regular-session references" },
+    { "legacy_id": "options-levels", "native_id": "meridian.options-levels-preview", "status": "partial-preview", "scope": "regular-session references; no reaction zones" },
+    { "legacy_id": "futures-context", "status": "planned" },
+    { "legacy_id": "options-context", "status": "planned" },
+    { "legacy_id": "futures-profile", "status": "planned" },
+    { "legacy_id": "futures-setups", "status": "planned" },
+    { "legacy_id": "futures-setups-research", "status": "planned" }
+  ],
+  "validation": { "core_tests": "passed", "sdk_typecheck": "pending", "browser": "pending", "pine_parity": "pending" }
+}
