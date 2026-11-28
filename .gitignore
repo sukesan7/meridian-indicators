@@ -1,22 +1,16 @@
 
-# ==========================================
 # Operating systems
-# ==========================================
 .DS_Store
 Thumbs.db
 Desktop.ini
 
-# ==========================================
 # Editors and IDEs
-# ==========================================
 .vscode/
 .idea/
 *.swp
 *.swo
 
-# ==========================================
 # Node.js and TypeScript
-# ==========================================
 node_modules/
 .npm/
 .pnpm-store/
@@ -46,9 +40,7 @@ yarn-debug.log*
 yarn-error.log*
 pnpm-debug.log*
 
-# ==========================================
 # Python validation artifacts
-# ==========================================
 __pycache__/
 *.py[cod]
 .pytest_cache/
@@ -58,9 +50,7 @@ __pycache__/
 venv/
 *.egg-info/
 
-# ==========================================
 # Environment variables and credentials
-# ==========================================
 .env
 .env.*
 !.env.example
@@ -70,17 +60,13 @@ private/
 *.pem
 *.key
 
-# ==========================================
 # Temporary and local files
-# ==========================================
 *.tmp
 *.bak
 *.log
 *.local
 
-# ==========================================
 # Local archives and exports
-# ==========================================
 *.zip
 *.rar
 *.7z
