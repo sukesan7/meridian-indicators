@@ -1,12 +1,14 @@
 # Meridian — Futures Levels
 
-[← Indicator documentation](../README.md) · [View source](../../src/futures/meridian-futures-levels.pine)
+[← Indicator documentation](../README.md) · [Pine source](../../src/futures/meridian-futures-levels.pine) · [TypeScript preview](../../src/futures/meridian-futures-levels.ts)
 
 **Version:** 0.2.0<br>
 **Status:** Stable<br>
 **Primary markets:** NQ, MNQ, ES and MES
 
 <p align="center"><img src="../../assets/screenshots/futures-levels.png" alt="Meridian Futures Levels" width="100%"></p>
+
+The feature descriptions and screenshots below refer to the Pine edition. See [Vela integration](../vela.md) for the native preview’s available features.
 
 ## Purpose
 

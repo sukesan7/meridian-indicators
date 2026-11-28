@@ -5,13 +5,45 @@
   "license": "MPL-2.0",
   "registration": "register.ts",
   "indicators": [
-    { "legacy_id": "futures-levels", "native_id": "meridian.futures-levels-preview", "status": "partial-preview", "scope": "regular-session references" },
-    { "legacy_id": "options-levels", "native_id": "meridian.options-levels-preview", "status": "partial-preview", "scope": "regular-session references; no reaction zones" },
-    { "legacy_id": "futures-context", "status": "planned" },
-    { "legacy_id": "options-context", "status": "planned" },
-    { "legacy_id": "futures-profile", "status": "planned" },
-    { "legacy_id": "futures-setups", "status": "planned" },
-    { "legacy_id": "futures-setups-research", "status": "planned" }
+    {
+      "native_id": "meridian.futures-levels-preview",
+      "status": "partial-preview",
+      "scope": "regular-session references",
+      "indicator_id": "futures-levels",
+      "source": "src/futures/meridian-futures-levels.ts"
+    },
+    {
+      "native_id": "meridian.options-levels-preview",
+      "status": "partial-preview",
+      "scope": "regular-session references; no reaction zones",
+      "indicator_id": "options-levels",
+      "source": "src/options/meridian-options-levels.ts"
+    },
+    {
+      "status": "planned",
+      "indicator_id": "futures-context"
+    },
+    {
+      "status": "planned",
+      "indicator_id": "options-context"
+    },
+    {
+      "status": "planned",
+      "indicator_id": "futures-profile"
+    },
+    {
+      "status": "planned",
+      "indicator_id": "futures-setups"
+    },
+    {
+      "status": "planned",
+      "indicator_id": "futures-setups-research"
+    }
   ],
-  "validation": { "core_tests": "passed", "sdk_typecheck": "pending", "browser": "pending", "pine_parity": "pending" }
+  "validation": {
+    "core_tests": "passed",
+    "sdk_typecheck": "pending",
+    "browser": "pending",
+    "pine_parity": "pending"
+  }
 }

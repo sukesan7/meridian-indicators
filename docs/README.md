@@ -22,6 +22,11 @@
 - [Futures Profile](./indicators/futures-profile.md)
 - [Futures Setups](./indicators/futures-setups.md) — beta daily and research builds
 
+## Platforms
+
+- [TradingView installation](./getting-started.md)
+- [Vela Charts and SDK integration](./vela.md)
+
 ## Technical documentation
 
 - [Architecture and design boundaries](./architecture.md)

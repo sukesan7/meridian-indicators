@@ -12,7 +12,8 @@
       "market": "options-underlyings",
       "status": "stable",
       "source": "src/options/meridian-options-levels.pine",
-      "documentation": "docs/indicators/options-levels.md"
+      "documentation": "docs/indicators/options-levels.md",
+      "vela_source": "src/options/meridian-options-levels.ts"
     },
     {
       "id": "options-context",
@@ -31,7 +32,8 @@
       "market": "index-futures",
       "status": "stable",
       "source": "src/futures/meridian-futures-levels.pine",
-      "documentation": "docs/indicators/futures-levels.md"
+      "documentation": "docs/indicators/futures-levels.md",
+      "vela_source": "src/futures/meridian-futures-levels.ts"
     },
     {
       "id": "futures-context",
@@ -69,5 +71,6 @@
       "source": "src/futures/meridian-futures-setups-research.pine",
       "documentation": "docs/indicators/futures-setups.md"
     }
-  ]
+  ],
+  "platform": "tradingview-pine"
 }

@@ -19,6 +19,8 @@ This separation keeps chart roles understandable and prevents one experimental e
 
 Public source paths are versionless. Version numbers belong in the source metadata and `manifest.json`, not in filenames. This avoids broken documentation links and makes updating a copied script predictable.
 
+Pine and native TypeScript entry points live side by side in `src/futures/` and `src/options/`. Shared TypeScript calculations, registration and tests live in `src/vela/`; npm configuration and the lockfile live at the repository root. See [Vela integration](./vela.md) for platform-specific limitations.
+
 The deprecated multi-strategy Futures Setups v0.2 implementation is intentionally not shipped. Git history, tags or release archives are the correct place for superseded code; the primary source tree contains only supported public builds.
 
 ## Session engines

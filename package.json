@@ -5,9 +5,13 @@
   "type": "module",
   "license": "MPL-2.0",
   "scripts": {
-    "test": "tsc -p tsconfig.core.json && node --test tests/*.test.mjs",
+    "test": "tsc -p tsconfig.core.json && node --test src/vela/tests/*.test.mjs",
     "typecheck": "tsc -p tsconfig.json"
   },
-  "dependencies": { "@luxalgo/vela": "0.10.19" },
-  "devDependencies": { "typescript": "5.8.3" }
+  "dependencies": {
+    "@luxalgo/vela": "0.10.19"
+  },
+  "devDependencies": {
+    "typescript": "5.8.3"
+  }
 }

@@ -1,10 +1,19 @@
-# Vela native migration — development preview
+# Vela Charts integration
 
 [Return to Meridian](../README.md)
 
-## What is available
+## Use Pine indicators on Vela Charts
 
-The original Pine v6 scripts are preserved as the legacy edition. This initial native preview ports the regular-session reference subset of Futures Levels and Options Levels into a common calculation engine. It is not a full port, and neither native preview has been validated against the original Pine outputs or rendered in a live Vela chart yet.
+1. Open an indicator's Pine source from the [catalog](../README.md#indicator-catalog) and copy the raw script.
+2. Sign in to [Vela Charts](https://vela.luxalgo.com/) and open the Pine editor in the right-hand panel.
+3. Create a new script, paste the source and select **Run**.
+4. Verify the outputs against the indicator guide and a comparable TradingView chart. Imported libraries, drawing functions, external data and alerts can differ between platforms.
+
+See the [Vela Pine editor documentation](https://docs.luxalgo.com/platform/charts/pine-editor). The native TypeScript edition below is intended for a Vela SDK application, not the hosted Pine editor.
+
+## Native indicator availability
+
+The Pine v6 indicators remain available for TradingView and for testing in the Vela Pine editor. This initial native preview ports the regular-session reference subset of Futures Levels and Options Levels into a common calculation engine. It is not a full port, and neither native preview has been validated against the original Pine outputs or rendered in a live Vela chart yet.
 
 | Family | Implemented in TypeScript | Still required |
 |---|---|---|
@@ -22,13 +31,12 @@ The hosted Vela website documents Pine editing. Native TypeScript registration r
 From the repository root:
 
 ```sh
-cd src/vela
-npm install
+npm ci
 npm test
 npm run typecheck
 ```
 
-Use Node 22.12+ (Node 22 recommended). Commit the generated lockfile after confirming install and typecheck. In a host bundler, copy or import the `src/vela` source and ensure the host resolves the same version of `@luxalgo/vela` as the adapter. Register before constructing the chart:
+Use Node 22.12+ (Node 22 recommended). The root lockfile pins the dependency versions. In a host bundler, import the market indicator files and shared `src/vela` source and ensure the host resolves the same version of `@luxalgo/vela` as the adapter. Register before constructing the chart:
 
 ```ts
 import { Vela } from '@luxalgo/vela';
@@ -74,4 +82,4 @@ Before calling either native port stable: compile against pinned Vela, mount and
 
 Separate market data, session calendars, time-series math, analytical models, and Vela rendering. Preserve raw inputs and confirmed-versus-developing state. Add provider-specific adapters for multi-symbol series and true order-flow data only when entitled. Reuse the pure models for research and replay. Keep Futures Setups daily/research as presentation modes over a single qualification model.
 
-Legacy Pine paths and versions remain unchanged; native readiness is tracked in the [native manifest](../src/vela/manifest.json) independently of the original manifest.
+Pine paths and versions remain unchanged. Native readiness is tracked in the [Vela manifest](../src/vela/manifest.json) separately from the [Pine manifest](../manifest.json).

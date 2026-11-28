@@ -9,7 +9,8 @@ Thank you for improving the project. Contributions should keep each indicator fo
 3. Record the exact symbol, contract, timeframe, timezone, visible session and relevant settings.
 4. Keep the change limited to one problem or feature.
 5. Run `python tools/validate_repo.py`.
-6. Compile the changed script in TradingView and test the affected path with Bar Replay.
+6. For Pine changes, compile in TradingView and test the affected path with Bar Replay.
+7. For TypeScript changes, run `npm ci`, `npm test` and `npm run typecheck` from the root, then validate the affected behavior in a Vela host.
 
 ## Bug reports
 
@@ -25,12 +26,12 @@ A useful bug report includes:
 
 ## Code standards
 
-- Use Pine Script v6.
+- Use Pine Script v6 for TradingView and TypeScript for native Vela indicators.
 - Preserve confirmed higher-timeframe data patterns.
 - Bound arrays, labels, lines and boxes.
 - Avoid duplicate calculations when one series can be reused.
 - Do not add credentials, endpoints or private service identifiers.
-- Keep source comments limited to the required version directive, SPDX identifier and compact script metadata. Put design explanations in `docs/`.
+- For Pine files, keep source comments limited to the required version directive, SPDX identifier and compact script metadata. Put design explanations in `docs/`.
 - Use clear names and explicit state transitions rather than compressed or opaque logic.
 - Avoid named-strategy scope creep in the strategy-neutral setup engine.
 

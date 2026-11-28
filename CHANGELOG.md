@@ -2,6 +2,12 @@
 
 All notable repository and public-script changes are recorded here.
 
+## [Unreleased]
+
+- Refresh public documentation and Vaelorn Labs branding.
+- Keep Pine and TypeScript indicator entry points together and move npm configuration to the root.
+- No change to indicator calculations or Pine release versions.
+
 ## [0.2.0] — 2026-09-07
 
 ### Catalog design system

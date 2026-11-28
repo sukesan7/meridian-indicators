@@ -1,12 +1,14 @@
 # Meridian — Options Levels
 
-[← Indicator documentation](../README.md) · [View source](../../src/options/meridian-options-levels.pine)
+[← Indicator documentation](../README.md) · [Pine source](../../src/options/meridian-options-levels.pine) · [TypeScript preview](../../src/options/meridian-options-levels.ts)
 
 **Version:** 0.3.0<br>
 **Status:** Stable<br>
 **Primary market:** SPY; also usable on other liquid US-listed underlyings
 
 <p align="center"><img src="../../assets/screenshots/options-levels.png" alt="Meridian Options Levels" width="100%"></p>
+
+The feature descriptions and screenshots below refer to the Pine edition. See [Vela integration](../vela.md) for the native preview’s available features.
 
 ## Purpose
 
