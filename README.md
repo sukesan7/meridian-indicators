@@ -1,7 +1,7 @@
 # Meridian Indicators
 
 <p align="center">
-  <img src="./assets/meridian-banner.svg" alt="Meridian Indicators by Vaelorn Labs" width="100%">
+  <img src="./assets/meridian-banner.png" alt="Meridian Indicators by Vaelorn Labs" width="100%">
 </p>
 
 `meridian-indicators` is an open-source collection of technical analysis indicators for futures, US equities and options trading, created by Vaelorn Labs, the software development arm of Vaelorn Research, an independent market information and research organization.
