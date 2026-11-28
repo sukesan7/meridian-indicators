@@ -5,9 +5,11 @@
     "lib": [
       "ES2022",
       "DOM"
-    ]
+    ],
+    "rootDir": "."
   },
   "include": [
-    "src/**/*.ts"
+    "src/**/*.ts",
+    "playground/**/*.ts"
   ]
 }

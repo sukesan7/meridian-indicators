@@ -4,6 +4,9 @@ All notable repository and public-script changes are recorded here.
 
 ## [Unreleased]
 
+- Add the native Vela development playground, deterministic fixtures, shared market-data utilities and native catalog validation.
+- Extend CI to test and typecheck TypeScript and build the playground.
+
 - Refresh public documentation and Vaelorn Labs branding.
 - Keep Pine and TypeScript indicator entry points together and move npm configuration to the root.
 - No change to indicator calculations or Pine release versions.

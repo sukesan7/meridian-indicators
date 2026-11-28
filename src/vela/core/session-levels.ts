@@ -1,31 +1,12 @@
 // SPDX-License-Identifier: MPL-2.0
 // Experimental subset of Meridian Levels; no reaction-zone or signal logic.
-export interface Bar {
-  time: number; // UTC epoch milliseconds, bar open
-  open: number;
-  high: number;
-  low: number;
-  close: number;
-  volume?: number | null;
-}
+import { type Bar, isValidBar, isIntradayMinutes, newYorkClock, RTH_OPEN as OPEN, RTH_CLOSE as CLOSE } from './market-data.js';
+export type { Bar } from './market-data.js';
 export type Level = 'open' | 'orHigh' | 'orLow' | 'ibHigh' | 'ibLow' |
   'vwap' | 'upper1' | 'lower1' | 'upper2' | 'lower2' | 'priorHigh' | 'priorLow' | 'priorClose';
 export type Levels = Record<Level, number | null>;
 export const LEVELS: readonly Level[] = ['open', 'orHigh', 'orLow', 'ibHigh', 'ibLow', 'vwap', 'upper1', 'lower1', 'upper2', 'lower2', 'priorHigh', 'priorLow', 'priorClose'];
 const empty = (): Levels => Object.fromEntries(LEVELS.map(key => [key, null])) as Levels;
-const ny = new Intl.DateTimeFormat('en-US', {
-  timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit',
-  weekday: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23'
-});
-function clock(time: number) {
-  const p = Object.fromEntries(ny.formatToParts(time).map(x => [x.type, x.value]));
-  return { date: `${p.year}-${p.month}-${p.day}`, minute: Number(p.hour) * 60 + Number(p.minute), weekday: p.weekday };
-}
-function valid(b: Bar) {
-  return [b.time, b.open, b.high, b.low, b.close].every(Number.isFinite) &&
-    b.time % 60000 === 0 && b.high >= Math.max(b.open, b.close, b.low) && b.low <= Math.min(b.open, b.close);
-}
-const OPEN = 570, CLOSE = 960;
 interface Session {
   date: string; next: number; contiguous: boolean; volumeOK: boolean;
   open: number; high: number; low: number; close: number;
@@ -37,14 +18,14 @@ interface Session {
  * Fixed US regular hours; incomplete and shortened sessions are not prior references.
  */
 export function sessionLevels(bars: readonly Bar[], minutes: number): Levels[] {
-  if (![1, 5, 15].includes(minutes)) throw new RangeError('Use 1, 5 or 15 minute bars');
+  if (!isIntradayMinutes(minutes)) throw new RangeError('Use 1, 5 or 15 minute bars');
   let s: Session | undefined;
   let prior: Pick<Session, 'high' | 'low' | 'close'> | undefined;
   let last = -Infinity;
   return bars.map(b => {
-    if (!valid(b) || b.time <= last) throw new RangeError('Invalid or unordered OHLC bar');
+    if (!isValidBar(b) || b.time <= last) throw new RangeError('Invalid or unordered OHLC bar');
     last = b.time;
-    const c = clock(b.time), m = c.minute;
+    const c = newYorkClock(b.time), m = c.minute;
     const out = empty();
     if (c.weekday === 'Sat' || c.weekday === 'Sun' || m < OPEN || m >= CLOSE) return out;
     if (!s || s.date !== c.date) {

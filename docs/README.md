@@ -29,6 +29,8 @@
 
 ## Technical documentation
 
+- [Vela development playground](./vela-development.md)
+
 - [Architecture and design boundaries](./architecture.md)
 - [Meridian visual and interaction standard](./design-system.md)
 - [Data integrity, confirmation and repainting](./data-integrity.md)

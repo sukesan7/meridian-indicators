@@ -68,6 +68,8 @@ References: [Vela installation](https://docs.luxalgo.com/vela/user/installation)
 
 ## Tests and release gates
 
+Use the [development playground](./vela-development.md) for deterministic browser smoke tests. The native catalog checker is `python tools/validate_native.py`.
+
 `npm test` compiles the pure calculation core and runs the included deterministic Node tests. It does not exercise Vela. `npm run typecheck` requires the installed SDK. The original repository's Python validation should also run after applying this overlay:
 
 ```sh
