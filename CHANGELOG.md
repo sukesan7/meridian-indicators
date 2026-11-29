@@ -4,12 +4,15 @@ All notable repository and public-script changes are recorded here.
 
 ## [Unreleased]
 
+- Expand the native Futures Levels preview with nominal futures sessions, anchored VWAP, prior-period references, Fibonacci, confluence and confirmed interaction calculations.
+- Add extended-hours synthetic fixtures, playground controls and regression tests. Pine scripts remain unchanged.
+
 - Add the native Vela development playground, deterministic fixtures, shared market-data utilities and native catalog validation.
 - Extend CI to test and typecheck TypeScript and build the playground.
 
 - Refresh public documentation and Vaelorn Labs branding.
 - Keep Pine and TypeScript indicator entry points together and move npm configuration to the root.
-- No change to indicator calculations or Pine release versions.
+- No change to Pine indicator calculations or Pine release versions.
 
 ## [0.2.0] — 2026-09-07
 

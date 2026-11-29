@@ -13,11 +13,11 @@ See the [Vela Pine editor documentation](https://docs.luxalgo.com/platform/chart
 
 ## Native indicator availability
 
-The Pine v6 indicators remain available for TradingView and for testing in the Vela Pine editor. This initial native preview ports the regular-session reference subset of Futures Levels and Options Levels into a common calculation engine. It is not a full port, and neither native preview has been validated against the original Pine outputs or rendered in a live Vela chart yet.
+The Pine v6 indicators remain available for TradingView and for testing in the Vela Pine editor. Futures Levels now has a dedicated native calculation engine; Options Levels retains its regular-session reference preview. See [Futures Levels native guide](./futures-levels-vela.md) for feature coverage and limitations. Pine parity remains unverified.
 
 | Family | Implemented in TypeScript | Still required |
 |---|---|---|
-| Futures Levels | RTH open, confirmed OR/IB, RTH VWAP with weighted deviation, prior complete RTH | Futures trading-day identity, overnight, full/week anchors, exchange day/week, projections, confluence, states, HUD and alerts |
+| Futures Levels | Nominal full/RTH/overnight sessions, OR/IB, anchored VWAP, chart-derived prior day/week, Fibonacci, confluence, confirmed interactions | Exchange calendar and native prior-period feeds, full drawings/HUD/alerts, replay and Pine parity |
 | Options Levels | RTH open, confirmed OR, RTH VWAP, optional bands, prior complete RTH | Premarket, prior week, daily ATR, pivots, gaps, event VWAP, candidate scoring, clustering, hysteresis, zone states, HUD and alerts |
 | Futures Context | Not ported | Same-time RVOL, trend/regime, realized volatility, multi-peer residuals and correlation quality |
 | Options Context | Not ported | Local and confirmed HTF scores, same-time RVOL, confidence and bias; replace TradingView/ta/12 explicitly |
@@ -59,12 +59,14 @@ References: [Vela installation](https://docs.luxalgo.com/vela/user/installation)
 
 ## Session and data contract
 
+The following original preview rules describe Options Levels. For Futures Levels, see the [native guide](./futures-levels-vela.md).
+
 - Use standard 1-, 5- or 15-minute candles; set the preview's Chart minutes to match. No synthetic candles, daily bars or non-time-based charts.
 - New York weekday RTH is fixed to 09:30–16:00 local time, with DST handled by IANA timezone. Exchange calendars, special sessions, holidays and early closes are not integrated. A holiday with no bars has no output; a shortened session cannot be used as a complete prior reference.
 - OR (15 minutes) and IB (60 minutes) first become available on a bar opening after the window. The opening candle's price and VWAP are developing. VWAP uses HLC3 and volume-weighted population deviation; it is not tick-level execution VWAP.
 - Data must start at the opening bar and remain aligned and contiguous. Missing RTH bars suppress subsequent values that session; incomplete prior sessions are not substituted with fabricated levels. An entirely absent session cannot be distinguished from a market holiday without a calendar.
 - Missing/invalid volume suppresses VWAP and bands for that session; price-only references can still be displayed. All historical output is recomputed from a chronological snapshot to avoid double-counting revisions to the forming bar.
-- The first preview does not provide a stale-data warning, error HUD, real alerts, reaction zones or actionable buy/sell markers. Invalid input produces no series. Recomputing all bars on every tick is intentionally simple, not a tuned production implementation.
+- For the Options Levels preview: it does not provide a stale-data warning, error HUD, real alerts, reaction zones or actionable buy/sell markers. Invalid input produces no series. Recomputing all bars on every tick is intentionally simple, not a tuned production implementation.
 
 ## Tests and release gates
 

@@ -10,7 +10,12 @@
       <label>Scenario <select id="scenario"><option value="normal">Normal sessions</option><option value="missing-bar">Missing intraday bar</option><option value="zero-volume">Zero volume</option><option value="early-close">Shortened prior session</option><option value="revised-last">Revised last bar</option></select></label>
       <label>Visible history <select id="history"><option value="all">All bars</option><option value="open">First 15 minutes of final session</option><option value="ib">First 60 minutes of final session</option></select></label>
       <label class="toggle"><input id="bands" type="checkbox" checked> VWAP bands</label>
-      <label class="toggle"><input id="prior" type="checkbox" checked> Prior RTH levels</label>
+      <label class="toggle"><input id="prior" type="checkbox" checked> Prior day levels</label>
+      <label>VWAP anchor <select id="anchor"><option>RTH</option><option>Full Futures Session</option><option>Week</option></select></label>
+      <label>Previous day basis <select id="basis"><option>RTH</option><option>Full Futures Session</option></select></label>
+      <label>Fib anchor <select id="fib-anchor"><option>Initial Balance</option><option>Opening Range</option><option>Overnight</option><option>Previous Day</option><option>Previous Week</option></select></label>
+      <label class="toggle"><input id="fib" type="checkbox"> Fibonacci</label>
+      <label class="toggle"><input id="clusters" type="checkbox" checked> Confluence</label>
       <button id="reset" type="button">Reset chart</button>
     </section>
     <p id="status" role="status" aria-live="polite">Starting…</p>

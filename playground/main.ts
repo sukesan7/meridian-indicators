@@ -4,6 +4,8 @@ import { FUTURES_LEVELS, OPTIONS_LEVELS, registerMeridianIndicators } from '../s
 import { fixtureBars, type FixtureScenario } from '../src/vela/core/fixtures';
 import { auditBars, isIntradayMinutes, type MarketKind } from '../src/vela/core/market-data';
 import { sessionLevels } from '../src/vela/core/session-levels';
+import { futuresLevels, type Anchor, type FibAnchor } from '../src/vela/core/futures-levels';
+import { futuresFixtureBars } from '../src/vela/core/futures-fixtures';
 import './style.css';
 
 function element<T extends HTMLElement>(id: string): T {
@@ -17,6 +19,11 @@ const scenario = element<HTMLSelectElement>('scenario');
 const history = element<HTMLSelectElement>('history');
 const bands = element<HTMLInputElement>('bands');
 const prior = element<HTMLInputElement>('prior');
+const anchor = element<HTMLSelectElement>('anchor');
+const basis = element<HTMLSelectElement>('basis');
+const fib = element<HTMLInputElement>('fib');
+const fibAnchor = element<HTMLSelectElement>('fib-anchor');
+const clusters = element<HTMLInputElement>('clusters');
 const status = element<HTMLParagraphElement>('status');
 const chartHost = element<HTMLDivElement>('chart');
 let chart: Vela | undefined;
@@ -31,19 +38,23 @@ function mount() {
     const minutes = Number(interval.value);
     if (!isIntradayMinutes(minutes)) throw new Error('Unsupported interval');
     const kind = market.value as MarketKind;
-    let bars = fixtureBars(kind, minutes, scenario.value as FixtureScenario);
+    const futures = kind === 'index-futures';
+    for (const control of [anchor,basis,fib,fibAnchor,clusters]) control.disabled = !futures;
+    let bars = futures ? futuresFixtureBars(minutes, scenario.value as FixtureScenario) : fixtureBars(kind, minutes, scenario.value as FixtureScenario);
     if (history.value !== 'all') {
       const end = Date.parse('2026-11-23T14:30:00Z') + (history.value === 'open' ? 15 : 60) * 60000;
       bars = bars.filter(b => b.time < end);
     }
     const audit = auditBars(bars, minutes);
     element('audit').textContent = JSON.stringify({ bars: bars.length, intervalMinutes: minutes, ...audit }, null, 2);
-    const latest = sessionLevels(bars, minutes).at(-1);
+    const settings = { minutes, anchor: anchor.value as Anchor, dayBasis: basis.value as 'RTH' | 'Full Futures Session', fib: fib.checked, fibAnchor: fibAnchor.value as FibAnchor, clusters: clusters.checked, showDay: prior.checked, bands: bands.checked ? [1,2] : [] };
+    const result = futures ? futuresLevels(bars, settings) : undefined;
+    const latest = result ? { frame: result.frames.at(-1), clusters: result.clusters, lastConfirmedEvent: result.lastEvent } : sessionLevels(bars, minutes).at(-1);
     element('levels').textContent = JSON.stringify(latest, null, 2);
     const instance = new Vela('#chart', { data: bars, timeframe: `${minutes}`, live: false, theme: 'dark' });
     chart = instance;
     const handle = instance.addNativeIndicator(kind === 'index-futures' ? FUTURES_LEVELS : OPTIONS_LEVELS,
-      { inputs: { minutes, bands: bands.checked, prior: prior.checked } });
+      { inputs: { minutes, bands: bands.checked, prior: prior.checked, ...(futures ? { anchor: anchor.value, dayBasis: basis.value, fib: fib.checked, fibAnchor: fibAnchor.value, clusters: clusters.checked } : {}) } });
     let failed = false;
     handle.on('error', ({ error }) => { failed = true; if (current === revision) report(String(error), true); });
     instance.ready().then(() => {
@@ -53,7 +64,7 @@ function mount() {
 }
 try {
   registerMeridianIndicators();
-  for (const control of [market, interval, scenario, history, bands, prior]) control.addEventListener('change', mount);
+  for (const control of [market, interval, scenario, history, bands, prior, anchor, basis, fib, fibAnchor, clusters]) control.addEventListener('change', mount);
   element('reset').addEventListener('click', mount);
   window.addEventListener('resize', () => chart?.resize());
   window.addEventListener('pagehide', () => { revision++; dispose(); });

@@ -8,7 +8,7 @@
 
 <p align="center"><img src="../../assets/screenshots/futures-levels.png" alt="Meridian Futures Levels" width="100%"></p>
 
-The feature descriptions and screenshots below refer to the Pine edition. See [Vela integration](../vela.md) for the native preview’s available features.
+The feature descriptions and screenshots below refer to the Pine edition. See the [native Vela guide](../futures-levels-vela.md) for TypeScript features and limitations.
 
 ## Purpose
 

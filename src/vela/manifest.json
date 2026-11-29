@@ -8,9 +8,15 @@
     {
       "native_id": "meridian.futures-levels-preview",
       "status": "partial-preview",
-      "scope": "regular-session references",
+      "scope": "nominal futures sessions, OR/IB, anchored VWAP, chart-derived prior periods, Fibonacci, confluence and confirmed interaction calculations; partial native rendering",
       "indicator_id": "futures-levels",
-      "source": "src/futures/meridian-futures-levels.ts"
+      "source": "src/futures/meridian-futures-levels.ts",
+      "validation": {
+        "core_tests": "passed-local-fixture",
+        "sdk_typecheck": "pending",
+        "browser": "pending",
+        "pine_parity": "pending"
+      }
     },
     {
       "native_id": "meridian.options-levels-preview",
