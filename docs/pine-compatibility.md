@@ -68,3 +68,7 @@ A0: compatibility and diagnostics. A1–A6: Futures Levels, Options Levels, Futu
 - [Line-array reproduction](../development/pine/line-array-repro.pine) , [fixed-line helper](../development/pine/fixed-line-helper-repro.pine) and [array integrity V3](../development/pine/array-integrity-v3.pine) are follow-up diagnostics. V3 compares both arrays and the SMA against direct history indexing; it still depends on the runtime's history indexing and confirmation flags.
 - A0.1 replaces 13 fixed line handles (four prior-period, nine Fibonacci) with individual persistent handles, preserving analytical calculations and A0 tags. Dynamic drawing pools remain unmodified. Verify the exact helper pattern and actual lines in both platforms before acceptance.
 - Hosted Vela live numerical parity remains a release blocker for affected indicators. Confirmed-bar gating alone is insufficient evidence. Core Pine modernization may continue on TradingView, with hosted Vela compatibility explicitly conditional on validation or an upstream fix.
+
+## A1 analytical candidate
+
+The fixed PDH line and labels were observed rendering on QQQ after A0.1. A1 uses previous-bar scalar state for fixed reference interactions and VWAP, plus fresh non-persistent arrays for current clustering. The fixed state selection itself is scalar. This reduces reliance on mutable collections but does not establish live PineTS parity. Dynamic drawing pools and built-in/history-series semantics still require tests. See the [Futures Levels guide](./indicators/futures-levels.md).

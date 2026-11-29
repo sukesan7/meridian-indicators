@@ -4,6 +4,11 @@ All notable repository and public-script changes are recorded here.
 
 ## [Unreleased]
 
+- Futures Levels A1.1: skip input-disabled tracking and research work, reuse calendar calculations, reduce historical time-marker traversal and omit hidden confluence name construction. Preserve A1 preview version and alert schema; hosted performance and numerical parity pending.
+
+- Futures Levels 0.3.0-preview (A1): strict observed-session ranges, missing-data-aware stable VWAP, family-capped confluence and contact-gated scalar interactions; add optional research counts. No footprint dependency or visual redesign. Hosted live parity remains pending.
+- A0.1: replace 13 fixed reference and Fibonacci line handles with individual handles; PDH line and labels observed rendering on hosted QQQ.
+
 - Replace 24 fixed Futures Levels label handles with individually persisted handles for Vela compatibility testing; keep analytical logic and Pine release metadata unchanged until validated.
 - Add Pine compatibility diagnostics, risk inventory and cross-platform release gates.
 

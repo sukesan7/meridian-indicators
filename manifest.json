@@ -28,9 +28,9 @@
     {
       "id": "futures-levels",
       "name": "Meridian — Futures Levels",
-      "version": "0.2.0",
+      "version": "0.3.0-preview",
       "market": "index-futures",
-      "status": "stable",
+      "status": "preview",
       "source": "src/futures/meridian-futures-levels.pine",
       "documentation": "docs/indicators/futures-levels.md",
       "vela_source": "src/futures/meridian-futures-levels.ts"
