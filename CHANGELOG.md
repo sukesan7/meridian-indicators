@@ -4,6 +4,9 @@ All notable repository and public-script changes are recorded here.
 
 ## [Unreleased]
 
+- Replace 24 fixed Futures Levels label handles with individually persisted handles for Vela compatibility testing; keep analytical logic and Pine release metadata unchanged until validated.
+- Add Pine compatibility diagnostics, risk inventory and cross-platform release gates.
+
 - Expand the native Futures Levels preview with nominal futures sessions, anchored VWAP, prior-period references, Fibonacci, confluence and confirmed interaction calculations.
 - Add extended-hours synthetic fixtures, playground controls and regression tests. Pine scripts remain unchanged.
 

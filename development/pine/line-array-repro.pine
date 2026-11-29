@@ -1,0 +1,22 @@
+//@version=6
+indicator("Meridian - Line Array Compatibility Test", overlay=true)
+var line directLine = na
+var line[] storedLines = array.new_line(1)
+float spacing = ta.atr(14) * 2
+if barstate.islast and not na(spacing)
+    int leftX = math.max(0, bar_index - 30)
+    int rightX = bar_index + 10
+    float directPrice = close + spacing
+    float arrayPrice = close - spacing
+    if na(directLine)
+        directLine := line.new(leftX, directPrice, rightX, directPrice, color=color.aqua, style=line.style_dashed, width=2)
+    else
+        line.set_xy1(directLine, leftX, directPrice)
+        line.set_xy2(directLine, rightX, directPrice)
+    line stored = array.get(storedLines, 0)
+    if na(stored)
+        stored := line.new(leftX, arrayPrice, rightX, arrayPrice, color=color.orange, style=line.style_dashed, width=2)
+        array.set(storedLines, 0, stored)
+    else
+        line.set_xy1(stored, leftX, arrayPrice)
+        line.set_xy2(stored, rightX, arrayPrice)

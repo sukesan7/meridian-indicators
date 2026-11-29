@@ -30,6 +30,7 @@
 ## Technical documentation
 
 - [Vela development playground](./vela-development.md)
+- [Pine compatibility audit](./pine-compatibility.md)
 
 - [Architecture and design boundaries](./architecture.md)
 - [Meridian visual and interaction standard](./design-system.md)

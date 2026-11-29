@@ -199,6 +199,44 @@ f_level_tag(string name, float price) =>
 f_horizontal_label_y(float price) =>
     price + horizontalLabelOffsetTicks * syminfo.mintick
 
+f_sync_fixed_line(line existing, bool enabled, int startX, int endX, float price, color lineColor, string styleName, int lineWidth) =>
+    line result = existing
+    if enabled and not na(price)
+        if na(result)
+            result := line.new(startX, price, endX, price,
+                 xloc = xloc.bar_index, extend = extend.none, color = lineColor,
+                 style = f_line_style(styleName), width = lineWidth)
+        else
+            line.set_xy1(result, startX, price)
+            line.set_xy2(result, endX, price)
+            line.set_color(result, lineColor)
+            line.set_style(result, f_line_style(styleName))
+            line.set_width(result, lineWidth)
+    else if not na(result)
+        line.delete(result)
+        result := na
+    result
+
+f_sync_fixed_tag(label existing, bool enabled, int x, float price, string tagText, color tagColor) =>
+    label result = existing
+    if enabled and not na(price)
+        float y = f_horizontal_label_y(price)
+        if na(result)
+            result := label.new(x, y, tagText, xloc = xloc.bar_index,
+                 style = label.style_none, color = color.new(tagColor, 100),
+                 textcolor = tagColor, textalign = text.align_right, size = f_label_size(horizontalLabelTextSize))
+        else
+            label.set_xy(result, x, y)
+            label.set_text(result, tagText)
+            label.set_color(result, color.new(tagColor, 100))
+            label.set_textcolor(result, tagColor)
+            label.set_textalign(result, text.align_right)
+            label.set_size(result, f_label_size(horizontalLabelTextSize))
+    else if not na(result)
+        label.delete(result)
+        result := na
+    result
+
 f_append_name(string existing, string newName, int contributorCount) =>
     contributorCount <= 6 ? (str.length(existing) == 0 ? newName : existing + " · " + newName) : existing
 
@@ -847,53 +885,32 @@ string labelONH = compactHorizontalLabels ? "ONH" : "OVERNIGHT HIGH"
 string labelONL = compactHorizontalLabels ? "ONL" : "OVERNIGHT LOW"
 string labelSessionOpen = compactHorizontalLabels ? "SESSION OPEN" : "FUTURES SESSION OPEN"
 
-var label[] liveLevelTags = array.new_label(11)
+var label orHighTag = na
+var label orLowTag = na
+var label orMidTag = na
+var label ibHighTag = na
+var label ibLowTag = na
+var label ibMidTag = na
+var label overnightHighTag = na
+var label overnightLowTag = na
+var label vwapTag = na
+var label rthOpenTag = na
+var label futuresOpenTag = na
 if barstate.islast
-    float[] liveTagPrices = array.from(orHigh, orLow, orMid, ibHigh, ibLow, ibMid, overnightHigh, overnightLow, customVWAP, rthOpen, futuresOpen)
-    string[] liveTagNames = array.from(labelORH, labelORL, labelORM, labelIBH, labelIBL, labelIBM, labelONH, labelONL, "VWAP", "RTH OPEN", labelSessionOpen)
-    color[] liveTagColors = array.from(orhColor, orlColor, color.new(accentColor, 18), ibhColor, iblColor, color.new(secondaryColor, 18), onhColor, onlColor, liveVWAPColor, color.new(textColor, 20), color.new(neutralColor, 20))
-    bool[] liveTagEnabled = array.from(
-         indicatorEnabled and showLiveLevelTags and showOR and orReadyForDisplay,
-         indicatorEnabled and showLiveLevelTags and showOR and orReadyForDisplay,
-         indicatorEnabled and showLiveLevelTags and showOR and showORMid and orReadyForDisplay,
-         indicatorEnabled and showLiveLevelTags and showIB and ibReadyForDisplay,
-         indicatorEnabled and showLiveLevelTags and showIB and ibReadyForDisplay,
-         indicatorEnabled and showLiveLevelTags and showIB and showIBMid and ibReadyForDisplay,
-         indicatorEnabled and showLiveLevelTags and showOvernight and (inOvernight or inRTH),
-         indicatorEnabled and showLiveLevelTags and showOvernight and (inOvernight or inRTH),
-         indicatorEnabled and showLiveLevelTags and vwapVisible,
-         indicatorEnabled and showLiveLevelTags and showSessionOpens and not na(rthOpen) and inRTH,
-         indicatorEnabled and showLiveLevelTags and showSessionOpens and not na(futuresOpen) and inFutures)
-
-    for i = 0 to 10
-        label currentTag = array.get(liveLevelTags, i)
-        float tagPrice = array.get(liveTagPrices, i)
-        bool tagEnabled = array.get(liveTagEnabled, i) and not na(tagPrice)
-        bool isRthRangeTag = i <= 5
-        int activeRangeTagX = bar_index + horizontalLabelOffsetBars
-        int completedRangeTagX = nz(rthEndBar, bar_index)
-        int tagX = isRthRangeTag ? (inRTH ? activeRangeTagX : completedRangeTagX) : activeRangeTagX
-        color tagColor = array.get(liveTagColors, i)
-        string tagText = f_level_tag(array.get(liveTagNames, i), tagPrice)
-        float tagY = f_horizontal_label_y(tagPrice)
-
-        if tagEnabled
-            if na(currentTag)
-                currentTag := label.new(tagX, tagY, tagText, xloc = xloc.bar_index,
-                     style = label.style_none, color = color.new(tagColor, 100),
-                     textcolor = tagColor, textalign = text.align_right, size = f_label_size(horizontalLabelTextSize))
-                array.set(liveLevelTags, i, currentTag)
-            else
-                label.set_xy(currentTag, tagX, tagY)
-                label.set_text(currentTag, tagText)
-                label.set_color(currentTag, color.new(tagColor, 100))
-                label.set_textcolor(currentTag, tagColor)
-                label.set_textalign(currentTag, text.align_right)
-                label.set_size(currentTag, f_label_size(horizontalLabelTextSize))
-        else
-            if not na(currentTag)
-                label.delete(currentTag)
-                array.set(liveLevelTags, i, na)
+    int activeTagX = bar_index + horizontalLabelOffsetBars
+    int rangeTagX = inRTH ? activeTagX : nz(rthEndBar, bar_index)
+    bool tagsEnabled = indicatorEnabled and showLiveLevelTags
+    orHighTag := f_sync_fixed_tag(orHighTag, tagsEnabled and showOR and orReadyForDisplay, rangeTagX, orHigh, f_level_tag(labelORH, orHigh), orhColor)
+    orLowTag := f_sync_fixed_tag(orLowTag, tagsEnabled and showOR and orReadyForDisplay, rangeTagX, orLow, f_level_tag(labelORL, orLow), orlColor)
+    orMidTag := f_sync_fixed_tag(orMidTag, tagsEnabled and showOR and showORMid and orReadyForDisplay, rangeTagX, orMid, f_level_tag(labelORM, orMid), color.new(accentColor, 18))
+    ibHighTag := f_sync_fixed_tag(ibHighTag, tagsEnabled and showIB and ibReadyForDisplay, rangeTagX, ibHigh, f_level_tag(labelIBH, ibHigh), ibhColor)
+    ibLowTag := f_sync_fixed_tag(ibLowTag, tagsEnabled and showIB and ibReadyForDisplay, rangeTagX, ibLow, f_level_tag(labelIBL, ibLow), iblColor)
+    ibMidTag := f_sync_fixed_tag(ibMidTag, tagsEnabled and showIB and showIBMid and ibReadyForDisplay, rangeTagX, ibMid, f_level_tag(labelIBM, ibMid), color.new(secondaryColor, 18))
+    overnightHighTag := f_sync_fixed_tag(overnightHighTag, tagsEnabled and showOvernight and (inOvernight or inRTH), activeTagX, overnightHigh, f_level_tag(labelONH, overnightHigh), onhColor)
+    overnightLowTag := f_sync_fixed_tag(overnightLowTag, tagsEnabled and showOvernight and (inOvernight or inRTH), activeTagX, overnightLow, f_level_tag(labelONL, overnightLow), onlColor)
+    vwapTag := f_sync_fixed_tag(vwapTag, tagsEnabled and vwapVisible, activeTagX, customVWAP, f_level_tag("VWAP", customVWAP), liveVWAPColor)
+    rthOpenTag := f_sync_fixed_tag(rthOpenTag, tagsEnabled and showSessionOpens and not na(rthOpen) and inRTH, activeTagX, rthOpen, f_level_tag("RTH OPEN", rthOpen), color.new(textColor, 20))
+    futuresOpenTag := f_sync_fixed_tag(futuresOpenTag, tagsEnabled and showSessionOpens and not na(futuresOpen) and inFutures, activeTagX, futuresOpen, f_level_tag(labelSessionOpen, futuresOpen), color.new(neutralColor, 20))
 
 var line[] timeMarkerLines = array.new_line()
 var label[] timeMarkerLabels = array.new_label()
@@ -966,139 +983,75 @@ if barstate.islast and not showTimeMarkerLabels
         label.delete(array.pop(timeMarkerLabels))
     array.clear(timeMarkerDayKeys)
 
-var line[] referenceLines = array.new_line(4)
-var label[] referenceLabels = array.new_label(4)
+var line pdhLine = na
+var line pdlLine = na
+var line pwhLine = na
+var line pwlLine = na
+var label pdhTag = na
+var label pdlTag = na
+var label pwhTag = na
+var label pwlTag = na
 
 if barstate.islast
-    float[] referencePrices = array.from(previousDayHigh, previousDayLow, previousWeekHigh, previousWeekLow)
-    string[] referenceNames = array.from(compactHorizontalLabels ? "PDH" : "PRIOR DAY HIGH", compactHorizontalLabels ? "PDL" : "PRIOR DAY LOW", compactHorizontalLabels ? "PWH" : "PRIOR WEEK HIGH", compactHorizontalLabels ? "PWL" : "PRIOR WEEK LOW")
-    color[] referenceColors = array.from(pdhColor, pdlColor, pwhColor, pwlColor)
-    bool[] referenceEnabled = array.from(
-         indicatorEnabled and showPreviousDay,
-         indicatorEnabled and showPreviousDay,
-         indicatorEnabled and showPreviousWeek,
-         indicatorEnabled and showPreviousWeek)
+    int fixedReferenceEndX = bar_index + rightExtension
+    int fixedDayStartX = math.max(nz(previousDayReferenceStartBar, bar_index), bar_index - 9999)
+    int fixedWeekStartX = math.max(nz(previousWeekReferenceStartBar, bar_index), bar_index - 9999)
+    pdhLine := f_sync_fixed_line(pdhLine, indicatorEnabled and showPreviousDay, fixedDayStartX, fixedReferenceEndX, previousDayHigh, pdhColor, referenceStyle, referenceLineWidth)
+    pdlLine := f_sync_fixed_line(pdlLine, indicatorEnabled and showPreviousDay, fixedDayStartX, fixedReferenceEndX, previousDayLow, pdlColor, referenceStyle, referenceLineWidth)
+    pwhLine := f_sync_fixed_line(pwhLine, indicatorEnabled and showPreviousWeek, fixedWeekStartX, fixedReferenceEndX, previousWeekHigh, pwhColor, referenceStyle, referenceLineWidth)
+    pwlLine := f_sync_fixed_line(pwlLine, indicatorEnabled and showPreviousWeek, fixedWeekStartX, fixedReferenceEndX, previousWeekLow, pwlColor, referenceStyle, referenceLineWidth)
 
-    for i = 0 to 3
-        line existingLine = array.get(referenceLines, i)
-        label existingLabel = array.get(referenceLabels, i)
-        float levelPrice = array.get(referencePrices, i)
-        bool levelEnabled = array.get(referenceEnabled, i) and not na(levelPrice)
-        int referenceStartBar = i < 2 ? nz(previousDayReferenceStartBar, bar_index) : nz(previousWeekReferenceStartBar, bar_index)
-        int startX = math.max(referenceStartBar, bar_index - 9999)
-        int endX = bar_index + rightExtension
-        string levelName = array.get(referenceNames, i)
-        color levelColor = array.get(referenceColors, i)
+    int fixedReferenceTagX = bar_index + horizontalLabelOffsetBars
+    bool referenceTagsEnabled = indicatorEnabled and showLiveLevelTags
+    pdhTag := f_sync_fixed_tag(pdhTag, referenceTagsEnabled and showPreviousDay, fixedReferenceTagX, previousDayHigh, f_level_tag(compactHorizontalLabels ? "PDH" : "PRIOR DAY HIGH", previousDayHigh), pdhColor)
+    pdlTag := f_sync_fixed_tag(pdlTag, referenceTagsEnabled and showPreviousDay, fixedReferenceTagX, previousDayLow, f_level_tag(compactHorizontalLabels ? "PDL" : "PRIOR DAY LOW", previousDayLow), pdlColor)
+    pwhTag := f_sync_fixed_tag(pwhTag, referenceTagsEnabled and showPreviousWeek, fixedReferenceTagX, previousWeekHigh, f_level_tag(compactHorizontalLabels ? "PWH" : "PRIOR WEEK HIGH", previousWeekHigh), pwhColor)
+    pwlTag := f_sync_fixed_tag(pwlTag, referenceTagsEnabled and showPreviousWeek, fixedReferenceTagX, previousWeekLow, f_level_tag(compactHorizontalLabels ? "PWL" : "PRIOR WEEK LOW", previousWeekLow), pwlColor)
 
-        if levelEnabled
-            if na(existingLine)
-                existingLine := line.new(startX, levelPrice, endX, levelPrice,
-                     xloc = xloc.bar_index, extend = extend.none, color = levelColor,
-                     style = f_line_style(referenceStyle), width = referenceLineWidth)
-                array.set(referenceLines, i, existingLine)
-            else
-                line.set_xy1(existingLine, startX, levelPrice)
-                line.set_xy2(existingLine, endX, levelPrice)
-                line.set_color(existingLine, levelColor)
-                line.set_style(existingLine, f_line_style(referenceStyle))
-                line.set_width(existingLine, referenceLineWidth)
-
-            if showLiveLevelTags
-                string tagText = f_level_tag(levelName, levelPrice)
-                int labelX = bar_index + horizontalLabelOffsetBars
-                float labelY = f_horizontal_label_y(levelPrice)
-                if na(existingLabel)
-                    existingLabel := label.new(labelX, labelY, tagText,
-                         xloc = xloc.bar_index, style = label.style_none,
-                         color = color.new(levelColor, 100), textcolor = levelColor,
-                         textalign = text.align_right, size = f_label_size(horizontalLabelTextSize))
-                    array.set(referenceLabels, i, existingLabel)
-                else
-                    label.set_xy(existingLabel, labelX, labelY)
-                    label.set_text(existingLabel, tagText)
-                    label.set_color(existingLabel, color.new(levelColor, 100))
-                    label.set_textcolor(existingLabel, levelColor)
-                    label.set_textalign(existingLabel, text.align_right)
-                    label.set_size(existingLabel, f_label_size(horizontalLabelTextSize))
-            else
-                if not na(existingLabel)
-                    label.delete(existingLabel)
-                    array.set(referenceLabels, i, na)
-        else
-            if not na(existingLine)
-                line.delete(existingLine)
-                array.set(referenceLines, i, na)
-            if not na(existingLabel)
-                label.delete(existingLabel)
-                array.set(referenceLabels, i, na)
-
-var line[] fibLines = array.new_line(9)
-var label[] fibLabels = array.new_label(9)
+var line fibR1Line = na
+var line fibR2Line = na
+var line fibR3Line = na
+var line fibUp1Line = na
+var line fibUp2Line = na
+var line fibUp3Line = na
+var line fibDown1Line = na
+var line fibDown2Line = na
+var line fibDown3Line = na
+var label fibR1Tag = na
+var label fibR2Tag = na
+var label fibR3Tag = na
+var label fibUp1Tag = na
+var label fibUp2Tag = na
+var label fibUp3Tag = na
+var label fibDown1Tag = na
+var label fibDown2Tag = na
+var label fibDown3Tag = na
 
 if barstate.islast
-    float[] fibPrices = array.from(fibR1, fibR2, fibR3, fibUp1, fibUp2, fibUp3, fibDown1, fibDown2, fibDown3)
-    string[] fibNames = array.from(
-         str.tostring(fibRetrace1, "#.###"),
-         str.tostring(fibRetrace2, "#.###"),
-         str.tostring(fibRetrace3, "#.###"),
-         str.tostring(1.0 + fibProjection1, "#.###"),
-         str.tostring(1.0 + fibProjection2, "#.###"),
-         str.tostring(1.0 + fibProjection3, "#.###"),
-         str.tostring(-fibProjection1, "#.###"),
-         str.tostring(-fibProjection2, "#.###"),
-         str.tostring(-fibProjection3, "#.###"))
+    int fixedFibStartX = math.max(fibStartBar, bar_index - 9999)
+    int fixedFibEndX = bar_index + rightExtension
+    bool fixedFibEnabled = indicatorEnabled and fibReady
+    fibR1Line := f_sync_fixed_line(fibR1Line, fixedFibEnabled and showFibRetracements, fixedFibStartX, fixedFibEndX, fibR1, color.new(accentColor, 28), fibLineStyle, fibLineWidth)
+    fibR2Line := f_sync_fixed_line(fibR2Line, fixedFibEnabled and showFibRetracements, fixedFibStartX, fixedFibEndX, fibR2, color.new(accentColor, 28), fibLineStyle, fibLineWidth)
+    fibR3Line := f_sync_fixed_line(fibR3Line, fixedFibEnabled and showFibRetracements, fixedFibStartX, fixedFibEndX, fibR3, color.new(accentColor, 28), fibLineStyle, fibLineWidth)
+    fibUp1Line := f_sync_fixed_line(fibUp1Line, fixedFibEnabled and showFibExtensions, fixedFibStartX, fixedFibEndX, fibUp1, color.new(accentColor, 5), fibLineStyle, fibLineWidth)
+    fibUp2Line := f_sync_fixed_line(fibUp2Line, fixedFibEnabled and showFibExtensions, fixedFibStartX, fixedFibEndX, fibUp2, color.new(accentColor, 5), fibLineStyle, fibLineWidth)
+    fibUp3Line := f_sync_fixed_line(fibUp3Line, fixedFibEnabled and showFibExtensions, fixedFibStartX, fixedFibEndX, fibUp3, color.new(accentColor, 5), fibLineStyle, fibLineWidth)
+    fibDown1Line := f_sync_fixed_line(fibDown1Line, fixedFibEnabled and showFibExtensions, fixedFibStartX, fixedFibEndX, fibDown1, color.new(accentColor, 5), fibLineStyle, fibLineWidth)
+    fibDown2Line := f_sync_fixed_line(fibDown2Line, fixedFibEnabled and showFibExtensions, fixedFibStartX, fixedFibEndX, fibDown2, color.new(accentColor, 5), fibLineStyle, fibLineWidth)
+    fibDown3Line := f_sync_fixed_line(fibDown3Line, fixedFibEnabled and showFibExtensions, fixedFibStartX, fixedFibEndX, fibDown3, color.new(accentColor, 5), fibLineStyle, fibLineWidth)
 
-    for i = 0 to 8
-        line fibLine = array.get(fibLines, i)
-        label fibLabel = array.get(fibLabels, i)
-        float levelPrice = array.get(fibPrices, i)
-        bool isRetracement = i <= 2
-        bool levelEnabled = indicatorEnabled and fibReady and not na(levelPrice) and (isRetracement ? showFibRetracements : showFibExtensions)
-        int endX = bar_index + rightExtension
-        color levelColor = isRetracement ? color.new(accentColor, 28) : color.new(accentColor, 5)
-
-        if levelEnabled
-            int safeFibStartBar = math.max(fibStartBar, bar_index - 9999)
-            if na(fibLine)
-                fibLine := line.new(safeFibStartBar, levelPrice, endX, levelPrice,
-                     xloc = xloc.bar_index, extend = extend.none, color = levelColor,
-                     style = f_line_style(fibLineStyle), width = fibLineWidth)
-                array.set(fibLines, i, fibLine)
-            else
-                line.set_xy1(fibLine, safeFibStartBar, levelPrice)
-                line.set_xy2(fibLine, endX, levelPrice)
-                line.set_color(fibLine, levelColor)
-                line.set_style(fibLine, f_line_style(fibLineStyle))
-                line.set_width(fibLine, fibLineWidth)
-
-            if showLiveLevelTags
-                string fibTag = "FIB " + array.get(fibNames, i) + (showPriceInTags ? "  " + str.tostring(levelPrice, format.mintick) : "")
-                int fibLabelX = bar_index + horizontalLabelOffsetBars
-                float fibLabelY = f_horizontal_label_y(levelPrice)
-                if na(fibLabel)
-                    fibLabel := label.new(fibLabelX, fibLabelY, fibTag,
-                         xloc = xloc.bar_index, style = label.style_none,
-                         color = color.new(accentColor, 100), textcolor = accentColor,
-                         textalign = text.align_right, size = f_label_size(horizontalLabelTextSize))
-                    array.set(fibLabels, i, fibLabel)
-                else
-                    label.set_xy(fibLabel, fibLabelX, fibLabelY)
-                    label.set_text(fibLabel, fibTag)
-                    label.set_color(fibLabel, color.new(accentColor, 100))
-                    label.set_textcolor(fibLabel, accentColor)
-                    label.set_textalign(fibLabel, text.align_right)
-                    label.set_size(fibLabel, f_label_size(horizontalLabelTextSize))
-            else
-                if not na(fibLabel)
-                    label.delete(fibLabel)
-                    array.set(fibLabels, i, na)
-        else
-            if not na(fibLine)
-                line.delete(fibLine)
-                array.set(fibLines, i, na)
-            if not na(fibLabel)
-                label.delete(fibLabel)
-                array.set(fibLabels, i, na)
+    int fixedFibTagX = bar_index + horizontalLabelOffsetBars
+    bool fibTagsEnabled = indicatorEnabled and showLiveLevelTags and fibReady
+    fibR1Tag := f_sync_fixed_tag(fibR1Tag, fibTagsEnabled and showFibRetracements, fixedFibTagX, fibR1, f_level_tag("FIB " + str.tostring(fibRetrace1, "#.###"), fibR1), accentColor)
+    fibR2Tag := f_sync_fixed_tag(fibR2Tag, fibTagsEnabled and showFibRetracements, fixedFibTagX, fibR2, f_level_tag("FIB " + str.tostring(fibRetrace2, "#.###"), fibR2), accentColor)
+    fibR3Tag := f_sync_fixed_tag(fibR3Tag, fibTagsEnabled and showFibRetracements, fixedFibTagX, fibR3, f_level_tag("FIB " + str.tostring(fibRetrace3, "#.###"), fibR3), accentColor)
+    fibUp1Tag := f_sync_fixed_tag(fibUp1Tag, fibTagsEnabled and showFibExtensions, fixedFibTagX, fibUp1, f_level_tag("FIB " + str.tostring(1.0 + fibProjection1, "#.###"), fibUp1), accentColor)
+    fibUp2Tag := f_sync_fixed_tag(fibUp2Tag, fibTagsEnabled and showFibExtensions, fixedFibTagX, fibUp2, f_level_tag("FIB " + str.tostring(1.0 + fibProjection2, "#.###"), fibUp2), accentColor)
+    fibUp3Tag := f_sync_fixed_tag(fibUp3Tag, fibTagsEnabled and showFibExtensions, fixedFibTagX, fibUp3, f_level_tag("FIB " + str.tostring(1.0 + fibProjection3, "#.###"), fibUp3), accentColor)
+    fibDown1Tag := f_sync_fixed_tag(fibDown1Tag, fibTagsEnabled and showFibExtensions, fixedFibTagX, fibDown1, f_level_tag("FIB " + str.tostring(-fibProjection1, "#.###"), fibDown1), accentColor)
+    fibDown2Tag := f_sync_fixed_tag(fibDown2Tag, fibTagsEnabled and showFibExtensions, fixedFibTagX, fibDown2, f_level_tag("FIB " + str.tostring(-fibProjection2, "#.###"), fibDown2), accentColor)
+    fibDown3Tag := f_sync_fixed_tag(fibDown3Tag, fibTagsEnabled and showFibExtensions, fixedFibTagX, fibDown3, f_level_tag("FIB " + str.tostring(-fibProjection3, "#.###"), fibDown3), accentColor)
 
 var box[] clusterBoxes = array.new_box()
 var label[] clusterLabels = array.new_label()

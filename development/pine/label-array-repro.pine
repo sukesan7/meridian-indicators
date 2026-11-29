@@ -1,0 +1,16 @@
+//@version=6
+indicator("Meridian - Label Array Reproduction", overlay=true)
+var label direct = na
+var label[] labels = array.new_label(1)
+float spacing = ta.atr(14)
+if barstate.islast and not na(spacing)
+    if na(direct)
+        direct := label.new(bar_index, close + spacing, "Direct Label", style=label.style_label_left, color=color.purple, textcolor=color.white)
+    else
+        label.set_xy(direct, bar_index, close + spacing)
+    label stored = array.get(labels, 0)
+    if na(stored)
+        stored := label.new(bar_index, close - spacing, "Array Label", style=label.style_label_left, color=color.teal, textcolor=color.white)
+        array.set(labels, 0, stored)
+    else
+        label.set_xy(stored, bar_index, close - spacing)

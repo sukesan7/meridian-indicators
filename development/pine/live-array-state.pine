@@ -1,0 +1,18 @@
+//@version=6
+indicator("Meridian - Live Array State Audit", overlay=false)
+var float[] observed = array.new_float()
+var float[] confirmed = array.new_float()
+array.push(observed, close)
+if array.size(observed) > 20
+    array.shift(observed)
+if barstate.isconfirmed
+    array.push(confirmed, close)
+    if array.size(confirmed) > 20
+        array.shift(confirmed)
+float expected = ta.sma(close, 20)
+float actual = array.size(observed) == 20 ? array.sum(observed) / 20 : na
+float confirmedActual = array.size(confirmed) == 20 ? array.sum(confirmed) / 20 : na
+float confirmedExpected = barstate.isconfirmed ? expected : expected[1]
+plot(actual - expected, "Ungated mean error", color=color.orange, linewidth=2)
+plot(confirmedActual - confirmedExpected, "Confirmed mean error", color=color.aqua, linewidth=2)
+hline(0, "Expected error", color=color.gray)

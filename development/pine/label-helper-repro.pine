@@ -1,0 +1,26 @@
+//@version=6
+indicator("Meridian - Fixed Label Helper Test", overlay=true)
+int offset = input.int(5, "Offset", minval=0, maxval=50)
+bool showSecond = input.bool(true, "Show second label")
+f_sync(label existing, bool enabled, int x, float y, string name, color col) =>
+    label result = existing
+    if enabled and not na(y)
+        if na(result)
+            result := label.new(x, y, name, xloc=xloc.bar_index, style=label.style_none, color=color.new(col, 100), textcolor=col, textalign=text.align_right, size=size.small)
+        else
+            label.set_xy(result, x, y)
+            label.set_text(result, name)
+            label.set_color(result, color.new(col, 100))
+            label.set_textcolor(result, col)
+            label.set_textalign(result, text.align_right)
+            label.set_size(result, size.small)
+    else if not na(result)
+        label.delete(result)
+        result := na
+    result
+var label first = na
+var label second = na
+float spacing = ta.atr(14)
+if barstate.islast and not na(spacing)
+    first := f_sync(first, true, bar_index + offset, close + spacing, "Fixed A", color.aqua)
+    second := f_sync(second, showSecond, bar_index + offset, close - spacing, "Fixed B", color.orange)
