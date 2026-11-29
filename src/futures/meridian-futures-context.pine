@@ -220,8 +220,6 @@ int localYear = year(time, sessionTimezone)
 int localMonth = month(time, sessionTimezone)
 int localDay = dayofmonth(time, sessionTimezone)
 int rthDateKey = localYear * 10000 + localMonth * 100 + localDay
-// A2–A4.1: explicit one-date close override; 0 disables it.
-// Meridian A2–A4.2
 int aEarlyDate = input.int(0, "Early close date (YYYYMMDD; 0 = off)", minval = 0, maxval = 20991231, group = G_SESSION)
 int aEarlyHour = input.int(13, "Early close hour", minval = 0, maxval = 23, group = G_SESSION)
 int aEarlyMinute = input.int(0, "Early close minute", minval = 0, maxval = 59, group = G_SESSION)

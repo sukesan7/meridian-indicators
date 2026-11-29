@@ -169,8 +169,6 @@ bool aChartSupported = timeframe.isintraday and timeframe.in_seconds() >= 60 and
 bool aRawRth = not na(time(timeframe.period, rthSession, sessionTimezone))
 bool inPremarket = aChartSupported and not na(time(timeframe.period, premarketSession, sessionTimezone))
 int calendarDayKey = year(time, sessionTimezone) * 10000 + month(time, sessionTimezone) * 100 + dayofmonth(time, sessionTimezone)
-// A2–A4.1: explicit one-date close override; 0 disables it.
-// Meridian A2–A4.2
 int aEarlyDate = input.int(0, "Early close date (YYYYMMDD; 0 = off)", minval = 0, maxval = 20991231, group = GROUP_SESSIONS)
 int aEarlyHour = input.int(13, "Early close hour", minval = 0, maxval = 23, group = GROUP_SESSIONS)
 int aEarlyMinute = input.int(0, "Early close minute", minval = 0, maxval = 59, group = GROUP_SESSIONS)
@@ -204,8 +202,6 @@ else if inRth
     aRthVolumeValid := aRthVolumeValid[1] and aRthCoverage and not na(volume) and volume >= 0.0
 if inRth
     aRthComplete := aRthCoverage and barstate.isconfirmed and time_close == aRthEndTs
-
-// Chart validation is non-fatal; secondary request contexts may have their own timeframe.
 
 string aRegularTicker = ticker.new(syminfo.prefix, syminfo.ticker, session.regular)
 float confirmedDailyAtr = request.security(
@@ -516,7 +512,6 @@ f_aScoreCandidate(LevelCandidate candidate) =>
     candidate
 
 f_aScoreShortlist(array<LevelCandidate> registry, float atr) =>
-    // These collections are local to this rebuild, never persistent caches.
     if registry.size() > 0 and aReactionBudget != 0
         if aReactionBudget == -1
             for i = 0 to registry.size() - 1
@@ -524,7 +519,6 @@ f_aScoreShortlist(array<LevelCandidate> registry, float atr) =>
                 if candidate.aNeedsScan
                     registry.set(i, f_aScoreCandidate(candidate))
         else
-            // Balanced shortlist by price location. Equal-price candidates belong to the lower side.
             for side = 0 to 1
                 for slot = 1 to aReactionBudget
                     int best = -1

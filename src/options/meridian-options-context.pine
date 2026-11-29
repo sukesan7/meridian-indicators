@@ -297,8 +297,6 @@ string rthSession = rthInput + sessionDays
 bool aChartSupported = timeframe.isintraday and timeframe.in_seconds() >= 60 and timeframe.in_seconds() % 60 == 0 and timeframe.in_seconds() < 3600
 bool aRawRth = not na(time(timeframe.period, rthSession, sessionTimezone))
 int calendarDayKey = year(time, sessionTimezone) * 10000 + month(time, sessionTimezone) * 100 + dayofmonth(time, sessionTimezone)
-// A2–A4.1: explicit one-date close override; 0 disables it.
-// Meridian A2–A4.2
 int aEarlyDate = input.int(0, "Early close date (YYYYMMDD; 0 = off)", minval = 0, maxval = 20991231, group = GROUP_SESSION)
 int aEarlyHour = input.int(13, "Early close hour", minval = 0, maxval = 23, group = GROUP_SESSION)
 int aEarlyMinute = input.int(0, "Early close minute", minval = 0, maxval = 59, group = GROUP_SESSION)
@@ -334,8 +332,6 @@ if inRth
 int staleThresholdMs = int(math.max(timeframe.in_seconds() * 1000.0 * 3.0, 30.0 * 60.0 * 1000.0))
 bool staleData = barstate.islast and timenow > time_close + staleThresholdMs
 string dataState = not aChartSupported ? "USE 1–59M" : staleData ? "STALE / CLOSED" : inRth and not aRthCoverage ? "PARTIAL RTH" : barstate.isrealtime and not barstate.isconfirmed ? "LIVE" : "CONFIRMED"
-
-// Chart validation is non-fatal; secondary request contexts may have their own timeframe.
 
 float atr = ta.atr(atrLength)
 float atrSafe = not na(atr) and atr > 0.0 ? math.max(atr, syminfo.mintick) : na
@@ -552,7 +548,6 @@ float volatilityZ = not na(volatilityDeviation) and volatilityDeviation > 0.0 ? 
 float volatilityScore = not na(volatilityZ) ? f_clamp(50.0 + 50.0 * f_sat(volatilityZ / volatilityZScale), 0.0, 100.0) : na
 float volatilityRelevance = not na(volatilityScore) ? f_clamp(100.0 - 1.5 * math.abs(volatilityScore - 65.0), 0.0, 100.0) : na
 
-// Each written call has independent scalar series. No numerical or drawing arrays.
 f_aRetainHtf(float rawScore, float rawQuality, int rawClose, int maxAgeHours) =>
     var float storedScore = na
     var float storedQuality = na
