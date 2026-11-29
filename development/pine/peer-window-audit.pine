@@ -1,0 +1,12 @@
+//@version=6
+indicator("Meridian - Peer Window Audit", overlay=false)
+string peer = input.symbol("AMEX:SPY", "Peer")
+int length = input.int(100, "Paired return window", minval=2)
+[px, ts] = request.security(peer, timeframe.period, [close, time], gaps=barmerge.gaps_on, lookahead=barmerge.lookahead_off, ignore_invalid_symbol=true)
+bool aligned = not na(px) and ts == time
+bool paired = aligned and aligned[1] and px > 0 and px[1] > 0 and close > 0 and close[1] > 0
+float count = math.sum(paired ? 1.0 : 0.0, length)
+plot(count, "Paired returns in preceding window (including current)", color=color.aqua)
+plot(length, "Required count", color=color.orange)
+plot(not na(px) ? 1 : 0, "Peer available", display=display.data_window)
+plot(aligned ? 1 : 0, "Peer timestamp aligned", display=display.data_window)

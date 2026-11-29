@@ -1,0 +1,20 @@
+//@version=6
+indicator("Meridian - HTF Retention Audit", overlay=false)
+string tf = input.timeframe("60", "Requested timeframe")
+int maxAge = input.int(24, "Maximum age (hours)", minval=1)
+string regularTicker = ticker.new(syminfo.prefix, syminfo.ticker, session.regular)
+[raw, stamp] = request.security(regularTicker, tf, [close[1], time_close[1]], gaps=barmerge.gaps_off, lookahead=barmerge.lookahead_on)
+var float saved = na
+var int savedStamp = na
+bool valid = not na(raw) and not na(stamp) and stamp <= time
+bool newer = valid and (na(savedStamp[1]) or stamp > savedStamp[1])
+saved := newer ? raw : saved[1]
+savedStamp := newer ? stamp : savedStamp[1]
+float age = not na(savedStamp) ? (time-savedStamp)/3600000.0 : na
+bool fresh = not na(age) and age >= 0 and age <= maxAge
+int state = na(savedStamp) ? 0 : not fresh ? 3 : valid and stamp == savedStamp ? 1 : 2
+plot(state, "Status: 0 missing / 1 active / 2 held / 3 stale", color=color.aqua, linewidth=2, style=plot.style_stepline)
+plot(not na(raw) ? 1 : 0, "Raw close present", color=color.orange)
+plot(not na(stamp) and stamp > time ? 4 : 0, "Future timestamp rejected", color=color.red)
+plot(age, "Retained observation age (hours)", display=display.data_window)
+plot(fresh ? saved : na, "Retained confirmed close", display=display.data_window)

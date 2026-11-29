@@ -4,6 +4,12 @@ All notable repository and public-script changes are recorded here.
 
 ## [Unreleased]
 
+- A2–A4.2: bounded reaction shortlist, timestamp-aware HTF retention and session-aware peer diagnostics. Platform validation pending.
+
+- A2–A4.1: non-fatal Options timeframe validation, bounded Options Levels reconstruction and reaction precomputation, explicit single-date early-close overrides, and Futures Context status diagnostics. Platform validation pending.
+
+- A2–A4 preview: strengthen Options Levels reaction evidence and session references, Futures Context same-time participation and aligned intermarket models, and Options Context dependency-free RVOL and evidence coverage. Hosted live and numerical validation pending.
+
 - Futures Levels A1.1: skip input-disabled tracking and research work, reuse calendar calculations, reduce historical time-marker traversal and omit hidden confluence name construction. Preserve A1 preview version and alert schema; hosted performance and numerical parity pending.
 
 - Futures Levels 0.3.0-preview (A1): strict observed-session ranges, missing-data-aware stable VWAP, family-capped confluence and contact-gated scalar interactions; add optional research counts. No footprint dependency or visual redesign. Hosted live parity remains pending.

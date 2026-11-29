@@ -2,13 +2,15 @@
 
 [← Indicator documentation](../README.md) · [Pine source](../../src/options/meridian-options-levels.pine) · [TypeScript preview](../../src/options/meridian-options-levels.ts)
 
-**Version:** 0.3.0<br>
-**Status:** Stable<br>
+**Version:** 0.4.0-preview<br>
+**Status:** Preview<br>
 **Primary market:** SPY; also usable on other liquid US-listed underlyings
 
 <p align="center"><img src="../../assets/screenshots/options-levels.png" alt="Meridian Options Levels" width="100%"></p>
 
 The feature descriptions and screenshots below refer to the Pine edition. See [Vela integration](../vela.md) for the native preview’s available features.
+
+The current Pine version is an analytical preview. See the [preview methodology](#a2a4-analytical-preview) below; previous screenshots are illustrative.
 
 ## Purpose
 
@@ -117,3 +119,24 @@ Scores rank evidence; they are not probabilities or expected returns. Premarket 
 ## Companion
 
 Use [Options Context](./options-context.md) to decide whether the current environment favors support reactions, resistance reactions, both sides or neither side with sufficient conviction.
+
+## A2–A4 analytical preview
+
+A2 (0.4.0-preview) supersedes the previous calculation descriptions where they differ. The chart layout and alert names are unchanged.
+
+- Daily ATR normalization uses confirmed regular-session daily ATR only; warmup is unavailable, not a chart-ATR substitute. Previous-day custom RTH references require a complete observed session. Previous-week high/low now use confirmed exchange regular-session weekly bars, not the previous custom-session aggregation.
+- Premarket and OR references require their configured opening boundary, contiguous standard minute candles and an exact ending boundary for confirmation. Developing premarket remains available while its observed prefix is valid. Missing premarket coverage withholds the reference after RTH begins. Shortened sessions are conservatively excluded; no exchange calendar is inferred.
+- RTH VWAP and both bands share a single weighted centered-moment calculation; missing source or volume invalidates the anchor until the next RTH. Actual zero volume contributes zero weight. Event AVWAP also rejects missing volume/source; automatic earnings requests run only when enabled.
+- Reaction samples require known reference age, historical ATR, unambiguous prior side and complete forward observations. Overlapping outcome windows are excluded, recent samples are preferred, and reaction/impulse/volume means use two neutral pseudo-observations (50 each). Unknown reaction evidence has neutral prior values; missing touch evidence is zero. Volume baseline excludes the observation being evaluated.
+- Confirmed pivot observations remain distinct for equal-high/low detection; the newest exact source/price duplicate wins. Clusters use a bounded member span and weighted centered variance. Related session, prior-period and pivot families do not earn duplicate diversity bonuses. Within-family contributions are still discounted, not fully capped.
+- Material geometry changes reset consecutive-close counters. A single close beyond a zone no longer qualifies as acceptance unless the configured count is one; hard-break displacement remains a separate invalidation rule. Expired flip watches cannot activate.
+
+The resulting scores are heuristics, not calibrated probabilities. Expect changed zone selections and strengths. Test closed-bar decisions before/after reload. The remaining persistent pivot collections and user-defined zone objects require hosted PineTS runtime validation. Footprint data is not required.
+
+## A2–A4.1 compatibility follow-up
+
+See [compatibility and performance notes](../compatibility-a2341.md). The Pine preview version is unchanged; this is a development follow-up.
+
+## A2–A4.2 follow-up
+
+See [shortlist, HTF retention and peer diagnostics](../compatibility-a2342.md). Platform validation pending.

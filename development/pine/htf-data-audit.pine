@@ -1,0 +1,10 @@
+//@version=6
+indicator("Meridian - HTF Data Audit", overlay=false)
+float h1 = request.security(syminfo.tickerid, "60", close[1], lookahead=barmerge.lookahead_on)
+float h4 = request.security(syminfo.tickerid, "240", close[1], lookahead=barmerge.lookahead_on)
+float d1 = request.security(syminfo.tickerid, "1D", close[1], lookahead=barmerge.lookahead_on)
+float w1 = request.security(syminfo.tickerid, "1W", close[1], lookahead=barmerge.lookahead_on)
+plot(not na(h1) ? 1 : 0, "1H Available", color=color.aqua)
+plot(not na(h4) ? 2 : 0, "4H Available", color=color.orange)
+plot(not na(d1) ? 3 : 0, "Daily Available", color=color.purple)
+plot(not na(w1) ? 4 : 0, "Weekly Available", color=color.green)

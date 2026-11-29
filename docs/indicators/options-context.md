@@ -2,12 +2,13 @@
 
 [← Indicator documentation](../README.md) · [View source](../../src/options/meridian-options-context.pine)
 
-**Version:** 0.3.0<br>
-**Status:** Stable<br>
-**Dependency:** `TradingView/ta/12`<br>
+**Version:** 0.4.0-preview<br>
+**Status:** Preview<br>
 **Primary market:** SPY; also usable on other liquid US-listed underlyings
 
 <p align="center"><img src="../../assets/screenshots/options-context.png" alt="Meridian Options Context" width="100%"></p>
+
+The current Pine version is an analytical preview. See the [preview methodology](#a2a4-analytical-preview) below; previous screenshots are illustrative.
 
 ## Purpose
 
@@ -46,7 +47,7 @@ The directional model combines:
 
 Volatility is non-directional and contributes to confidence rather than bullish/bearish direction.
 
-Same-time RVOL comes from the TradingView technical-analysis library and compares the current stage of the session with prior sessions at the same relative time.
+Same-time RVOL uses the local complete-session baseline described in the analytical preview section.
 
 ## Higher-timeframe model
 
@@ -109,3 +110,22 @@ Strong HTF trend can coexist with opposite intraday movement. Confirmed HTF evid
 ## Companion
 
 Use [Options Levels](./options-levels.md) for the reaction zones to which the Context reading is applied.
+
+## A2–A4 analytical preview
+
+A4 (0.4.0-preview) supersedes the previous RVOL and confidence descriptions where different. The TradingView technical-analysis library import has been removed.
+
+- Local same-time RVOL uses the configured chart RTH session, compared against earlier fully observed, aligned, volume-valid sessions. The history contains bar and cumulative volume observations for each time slot; the completed session is committed at the beginning of the next observed RTH, before the new session is evaluated. A configurable minimum sample count is capped by the requested historical days. This is a replacement methodology, not byte-for-byte parity with the imported library.
+- Optional live volume projection extrapolates the current bar linearly, capped at four times observed volume; the cumulative estimate replaces only the current bar. The closing observation uses actual volume. Missing bars/volume and incomplete sessions are withheld; lack of history can prevent RVOL from appearing.
+- RTH open, OR and VWAP require the exact configured start and a contiguous valid prefix. OR confirms only after its last candle closes at the configured end. No ATR-to-tick fallback is used during warmup. Session persistence uses only observed bars within the current session, excluding the opening gap from the return-persistence term.
+- Volatility z-score uses preceding observations. Confirmed 1H/4H/1D/1W requests keep the previous completed HTF bar convention. Available HTF weight reduces the composite contribution and conviction when a timeframe is absent. Overall confidence is reduced by directional evidence coverage and coherence; it is not a probability. Directional and HTF coverage plus RVOL sample count are exposed in the Data Window.
+
+The local RVOL history uses bounded collections. A session date key prevents ordinary duplicate commits, but Vela live state restoration must be independently validated. The four HTF requests remain available for matrix/research display even if their contribution to Context is disabled. Footprint data is not required.
+
+## A2–A4.1 compatibility follow-up
+
+See [compatibility and performance notes](../compatibility-a2341.md). The Pine preview version is unchanged; this is a development follow-up.
+
+## A2–A4.2 follow-up
+
+See [shortlist, HTF retention and peer diagnostics](../compatibility-a2342.md). Platform validation pending.

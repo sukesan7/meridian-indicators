@@ -2,11 +2,13 @@
 
 [← Indicator documentation](../README.md) · [View source](../../src/futures/meridian-futures-context.pine)
 
-**Version:** 0.2.0<br>
-**Status:** Stable<br>
+**Version:** 0.3.0-preview<br>
+**Status:** Preview<br>
 **Primary markets:** NQ, MNQ, ES and MES
 
 <p align="center"><img src="../../assets/screenshots/futures-context.png" alt="Meridian Futures Context" width="100%"></p>
+
+The current Pine version is an analytical preview. See the [preview methodology](#a2a4-analytical-preview) below; previous screenshots are illustrative.
 
 ## Purpose
 
@@ -74,3 +76,23 @@ The top-right HUD summarizes regime, participation, trend, volatility, intermark
 ## Limitations
 
 Same-time baselines need comparable history. Early closes and missing bars can reduce sample quality. Continuous futures and peer feeds can differ. Intermarket residuals describe abnormal relative movement; they do not prove causality.
+
+## A2–A4 analytical preview
+
+A3 (0.3.0-preview) supersedes the older baseline and scoring description where different. The existing visual and alert interfaces remain, with a preview version in dynamic alert metadata.
+
+- Same-time bar volume, cumulative volume and developing range are stored as separate historical observations. The current session is excluded until the next session begins. A session must have the exact configured opening and closing boundaries, aligned minute candles and an uninterrupted valid prefix to qualify as complete. With the incomplete-session exclusion disabled, only the observed valid prefix may enter the per-slot history. A slot must have the configured minimum sample count; invalid or zero denominators produce unavailable ratios. Missing data is not replaced with zero.
+- A date guard prevents a second commitment of the same session into the same slot under ordinary execution. It does not prove runtime rollback safety. RTH VWAP uses a weighted centered-moment variance calculation and rejects an incomplete or missing-volume anchor. Cross counts are restricted to the current session.
+- Realized volatility requires a complete return window; its reference EMA and z-score baseline exclude the current observation. It measures rolling unannualized log-return variation, including observed session gaps, not an annualized forecast.
+- Same-time peer requests use gaps-on and matching timestamps, reject missing paired windows, fit beta/correlation on preceding observations, and standardize the current residual against preceding residuals. Peers below the configurable minimum absolute correlation are excluded from residual aggregation. The automatic mode also provides QQQ/SPY/DIA/IWM comparison peers for testing on equities; symbol availability depends on the feed. Exact self/duplicate ticker IDs are skipped. Continuous futures rolls and different venue coverage remain limitations.
+- Direction and trend quality normalize by observed evidence. Missing range/volume is not evidence of compression or quiet participation. Directional coverage reduces heuristic regime confidence, and missing core trend/volatility information withholds a classified regime. Data Window exposes sample count and directional coverage.
+
+The model describes context rather than causality or trade probability. Confirmed session storage remains collection-based; reload and live-bar equivalence are release gates, especially on Vela.
+
+## A2–A4.1 compatibility follow-up
+
+See [compatibility and performance notes](../compatibility-a2341.md). The Pine preview version is unchanged; this is a development follow-up.
+
+## A2–A4.2 follow-up
+
+See [shortlist, HTF retention and peer diagnostics](../compatibility-a2342.md). Platform validation pending.

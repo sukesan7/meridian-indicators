@@ -1,0 +1,8 @@
+//@version=6
+indicator("Meridian - Main Timeframe Audit", overlay = false)
+float mainSeconds = timeframe.in_seconds(timeframe.main_period)
+float secondaryMainSeconds = request.security(syminfo.tickerid, "1D", timeframe.in_seconds(timeframe.main_period))
+float secondarySeconds = request.security(syminfo.tickerid, "1D", timeframe.in_seconds())
+plot(mainSeconds, "Main Timeframe", color = color.aqua)
+plot(secondaryMainSeconds, "Secondary Main Timeframe", color = color.orange)
+plot(secondarySeconds, "Secondary Timeframe", color = color.purple)

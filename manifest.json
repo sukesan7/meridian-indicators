@@ -8,9 +8,9 @@
     {
       "id": "options-levels",
       "name": "Meridian — Options Levels",
-      "version": "0.3.0",
+      "version": "0.4.0-preview",
       "market": "options-underlyings",
-      "status": "stable",
+      "status": "preview",
       "source": "src/options/meridian-options-levels.pine",
       "documentation": "docs/indicators/options-levels.md",
       "vela_source": "src/options/meridian-options-levels.ts"
@@ -18,12 +18,11 @@
     {
       "id": "options-context",
       "name": "Meridian — Options Context",
-      "version": "0.3.0",
+      "version": "0.4.0-preview",
       "market": "options-underlyings",
-      "status": "stable",
+      "status": "preview",
       "source": "src/options/meridian-options-context.pine",
-      "documentation": "docs/indicators/options-context.md",
-      "dependency": "TradingView/ta/12"
+      "documentation": "docs/indicators/options-context.md"
     },
     {
       "id": "futures-levels",
@@ -38,9 +37,9 @@
     {
       "id": "futures-context",
       "name": "Meridian — Futures Context",
-      "version": "0.2.0",
+      "version": "0.3.0-preview",
       "market": "index-futures",
-      "status": "stable",
+      "status": "preview",
       "source": "src/futures/meridian-futures-context.pine",
       "documentation": "docs/indicators/futures-context.md"
     },

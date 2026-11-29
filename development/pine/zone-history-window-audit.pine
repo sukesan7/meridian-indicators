@@ -1,0 +1,6 @@
+//@version=6
+indicator("Meridian - Zone History Window Audit", overlay = false)
+int window = input.int(300, "Historical bars", minval = 1)
+bool active = bar_index >= last_bar_index - window + 1
+plot(active ? 1 : 0, "Active zone history", color = color.aqua)
+plot(last_bar_index - bar_index, "Bars from rightmost bar", display = display.data_window)

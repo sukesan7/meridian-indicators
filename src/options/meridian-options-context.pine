@@ -1,6 +1,6 @@
 //@version=6
 // SPDX-License-Identifier: MPL-2.0
-// Meridian — Options Context · v0.3.0
+// Meridian — Options Context · v0.4.0-preview
 
 indicator(
      title = "Meridian - Options Context",
@@ -10,8 +10,6 @@ indicator(
      precision = 1,
      max_bars_back = 1000
 )
-
-import TradingView/ta/12 as tvta
 
 string GROUP_SESSION = "01. Session"
 string GROUP_NORMALIZATION = "02. Normalization"
@@ -54,7 +52,8 @@ int momentumDeltaLookback = input.int(3, "Momentum-change lookback", minval = 1,
 float momentumDeltaScale = input.float(0.50, "Momentum-change scale", minval = 0.10, maxval = 2.0, step = 0.05, group = GROUP_MOMENTUM)
 
 int rvolLookbackDays = input.int(20, "RVOL historical days", minval = 2, maxval = 100, group = GROUP_PARTICIPATION)
-bool adjustRealtimeRvol = input.bool(true, "Estimate unclosed real-time bar", group = GROUP_PARTICIPATION)
+int rvolMinimumSamples = input.int(3, "Minimum complete RVOL sessions", minval = 2, maxval = 100, group = GROUP_PARTICIPATION)
+bool adjustRealtimeRvol = input.bool(true, "Estimate unclosed real-time bar", group = GROUP_PARTICIPATION, tooltip = "Linear projection capped at 4x observed volume. Forming bars are provisional.")
 float participationReturnScale = input.float(0.50, "Directional-return scale (ATR)", minval = 0.10, maxval = 3.0, step = 0.10, group = GROUP_PARTICIPATION)
 float rvolLogScale = input.float(0.70, "RVOL intensity scale", minval = 0.10, maxval = 3.0, step = 0.05, group = GROUP_PARTICIPATION)
 float highRvolThreshold = input.float(1.5, "High RVOL threshold", minval = 1.0, maxval = 10.0, step = 0.1, group = GROUP_PARTICIPATION)
@@ -69,6 +68,10 @@ int volatilityZLookback = input.int(100, "Volatility history", minval = 30, maxv
 float volatilityZScale = input.float(1.5, "Volatility z-score scale", minval = 0.25, maxval = 5.0, step = 0.25, group = GROUP_VOLATILITY)
 
 bool includeHigherTimeframes = input.bool(true, "Include HTF trend in Context", group = GROUP_HTF)
+int aMaxAge1h = input.int(24, "1H maximum observation age (hours)", minval = 1, maxval = 168, group = GROUP_HTF)
+int aMaxAge4h = input.int(48, "4H maximum observation age (hours)", minval = 4, maxval = 336, group = GROUP_HTF)
+int aMaxAge1d = input.int(120, "Daily maximum observation age (hours)", minval = 24, maxval = 720, group = GROUP_HTF)
+int aMaxAge1w = input.int(240, "Weekly maximum observation age (hours)", minval = 168, maxval = 1440, group = GROUP_HTF)
 bool showHigherTimeframeMatrix = input.bool(true, "Show 1H / 4H / 1D / 1W states", group = GROUP_HTF)
 int htfFastEmaLength = input.int(20, "HTF fast EMA", minval = 2, maxval = 100, group = GROUP_HTF)
 int htfSlowEmaLength = input.int(50, "HTF slow EMA", minval = 5, maxval = 300, group = GROUP_HTF)
@@ -263,7 +266,7 @@ f_htfMetricsConfirmed() =>
     float htfFast = ta.ema(close, htfFastEmaLength)
     float htfSlow = ta.ema(close, htfSlowEmaLength)
     float htfRsi = ta.rsi(close, rsiLength)
-    float atrSafeHtf = math.max(nz(htfAtr, syminfo.mintick), syminfo.mintick)
+    float atrSafeHtf = not na(htfAtr) and htfAtr > 0.0 ? math.max(htfAtr, syminfo.mintick) : na
     float spreadScoreRaw = f_bound(((htfFast - htfSlow) / atrSafeHtf) / htfSpreadScale)
     float slowSlopePerBar = ((htfSlow - htfSlow[htfSlopeLookback]) / math.max(float(htfSlopeLookback), 1.0)) / atrSafeHtf
     float fastSlopePerBar = ((htfFast - htfFast[htfSlopeLookback]) / math.max(float(htfSlopeLookback), 1.0)) / atrSafeHtf
@@ -281,7 +284,7 @@ f_htfMetricsConfirmed() =>
     float magnitudeRaw = 0.28 * math.abs(spreadScoreRaw) + 0.22 * math.abs(slopeScoreRaw) + 0.22 * math.abs(returnScoreRaw) + 0.13 * math.abs(efficiencyScoreRaw) + 0.10 * math.abs(persistenceScoreRaw) + 0.05 * math.abs(rsiScoreRaw)
     float coherenceRaw = magnitudeRaw > 0.0 ? f_clamp(math.abs(directionRaw) / magnitudeRaw, 0.0, 1.0) : 0.0
     float qualityRaw = f_clamp(magnitudeRaw * (0.60 + 0.40 * coherenceRaw), 0.0, 100.0)
-    [f_clamp(directionRaw[1], -100.0, 100.0), qualityRaw[1]]
+    [f_clamp(directionRaw[1], -100.0, 100.0), qualityRaw[1], time_close[1]]
 
 f_htfBreadthText(float score1, float score2, float score3, float score4, float threshold) =>
     int bullCount = (not na(score1) and score1 >= threshold ? 1 : 0) + (not na(score2) and score2 >= threshold ? 1 : 0) + (not na(score3) and score3 >= threshold ? 1 : 0) + (not na(score4) and score4 >= threshold ? 1 : 0)
@@ -291,44 +294,113 @@ f_htfBreadthText(float score1, float score2, float score3, float score4, float t
 
 string sessionDays = weekdaysOnly ? ":23456" : ":1234567"
 string rthSession = rthInput + sessionDays
-bool inRth = not na(time(timeframe.period, rthSession, sessionTimezone))
+bool aChartSupported = timeframe.isintraday and timeframe.in_seconds() >= 60 and timeframe.in_seconds() % 60 == 0 and timeframe.in_seconds() < 3600
+bool aRawRth = not na(time(timeframe.period, rthSession, sessionTimezone))
 int calendarDayKey = year(time, sessionTimezone) * 10000 + month(time, sessionTimezone) * 100 + dayofmonth(time, sessionTimezone)
+// A2–A4.1: explicit one-date close override; 0 disables it.
+// Meridian A2–A4.2
+int aEarlyDate = input.int(0, "Early close date (YYYYMMDD; 0 = off)", minval = 0, maxval = 20991231, group = GROUP_SESSION)
+int aEarlyHour = input.int(13, "Early close hour", minval = 0, maxval = 23, group = GROUP_SESSION)
+int aEarlyMinute = input.int(0, "Early close minute", minval = 0, maxval = 59, group = GROUP_SESSION)
+int aEarlyMinutes = aEarlyHour * 60 + aEarlyMinute
+bool aShortenedDay = aEarlyDate > 0 and calendarDayKey == aEarlyDate and aEarlyMinutes > (int(str.tonumber(str.substring(rthInput, 0, 2))) * 60 + int(str.tonumber(str.substring(rthInput, 2, 4)))) and aEarlyMinutes < (int(str.tonumber(str.substring(rthInput, 5, 7))) * 60 + int(str.tonumber(str.substring(rthInput, 7, 9))))
+int aEarlyTs = timestamp(sessionTimezone, year(time, sessionTimezone), month(time, sessionTimezone), dayofmonth(time, sessionTimezone), aEarlyHour, aEarlyMinute)
+bool inRth = aChartSupported and aRawRth and (not aShortenedDay or time < aEarlyTs and time_close <= aEarlyTs)
 bool newCalendarDay = na(calendarDayKey[1]) or calendarDayKey != calendarDayKey[1]
-bool rthStart = inRth and (session.isfirstbar_regular or newCalendarDay or not inRth[1])
+bool rthStart = inRth and (newCalendarDay or not inRth[1])
+
+int aRthStartHour = int(str.tonumber(str.substring(rthInput, 0, 2)))
+int aRthStartMinute = int(str.tonumber(str.substring(rthInput, 2, 4)))
+int aRthEndHour = int(str.tonumber(str.substring(rthInput, 5, 7)))
+int aRthEndMinute = int(str.tonumber(str.substring(rthInput, 7, 9)))
+int aRthStartTs = timestamp(sessionTimezone, year(time, sessionTimezone), month(time, sessionTimezone), dayofmonth(time, sessionTimezone), aRthStartHour, aRthStartMinute)
+int aRthEndTs = aShortenedDay ? aEarlyTs : timestamp(sessionTimezone, year(time, sessionTimezone), month(time, sessionTimezone), dayofmonth(time, sessionTimezone), aRthEndHour, aRthEndMinute)
+int aBarMs = int(timeframe.in_seconds() * 1000)
+bool aSessionConfig = aChartSupported and aBarMs >= 60000 and aBarMs % 60000 == 0 and aRthEndTs > aRthStartTs
+bool aValidOHLC = not na(open) and not na(high) and not na(low) and not na(close) and high >= math.max(open, close) and low <= math.min(open, close)
+bool aRthBar = aSessionConfig and inRth and time >= aRthStartTs and time_close <= aRthEndTs and time_close - time == aBarMs and (time - aRthStartTs) % aBarMs == 0 and aValidOHLC
+var bool aRthCoverage = false
+var bool aRthComplete = false
+var bool aRthVolumeValid = false
+if rthStart
+    aRthCoverage := aRthBar and time == aRthStartTs
+    aRthVolumeValid := aRthCoverage and not na(volume) and volume >= 0.0
+    aRthComplete := false
+else if inRth
+    aRthCoverage := aRthCoverage[1] and aRthBar and inRth[1] and time == time_close[1]
+    aRthVolumeValid := aRthVolumeValid[1] and aRthCoverage and not na(volume) and volume >= 0.0
+if inRth
+    aRthComplete := aRthCoverage and barstate.isconfirmed and time_close == aRthEndTs
 int staleThresholdMs = int(math.max(timeframe.in_seconds() * 1000.0 * 3.0, 30.0 * 60.0 * 1000.0))
 bool staleData = barstate.islast and timenow > time_close + staleThresholdMs
-string dataState = staleData ? "STALE / CLOSED" : barstate.isrealtime and not barstate.isconfirmed ? "LIVE" : "CONFIRMED"
+string dataState = not aChartSupported ? "USE 1–59M" : staleData ? "STALE / CLOSED" : inRth and not aRthCoverage ? "PARTIAL RTH" : barstate.isrealtime and not barstate.isconfirmed ? "LIVE" : "CONFIRMED"
 
-if barstate.isfirst and (not timeframe.isintraday or timeframe.in_seconds() >= 3600)
-    runtime.error("Meridian Options Context is designed for intraday charts below 60 minutes.")
+// Chart validation is non-fatal; secondary request contexts may have their own timeframe.
 
 float atr = ta.atr(atrLength)
-float atrSafe = math.max(nz(atr, syminfo.mintick), syminfo.mintick)
+float atrSafe = not na(atr) and atr > 0.0 ? math.max(atr, syminfo.mintick) : na
 float atrPct = atrSafe / math.max(close, syminfo.mintick)
 
 var float currentSessionOpen = na
-if rthStart
-    currentSessionOpen := open
+if newCalendarDay or rthStart
+    currentSessionOpen := rthStart and aRthCoverage ? open : na
 
-bool dailyVwapAnchor = rthStart
-float sessionVwap = ta.vwap(vwapSource, dailyVwapAnchor)
+var float aVwapWeight = 0.0
+var float aVwapMean = na
+var float aVwapM2 = 0.0
+var bool aVwapValid = false
+if inRth
+    aVwapValid := aRthVolumeValid and not na(vwapSource) and (rthStart or aVwapValid[1])
+    if aVwapValid
+        float priorWeight = rthStart ? 0.0 : nz(aVwapWeight[1], 0.0)
+        float priorMean = rthStart ? na : aVwapMean[1]
+        float priorM2 = rthStart ? 0.0 : nz(aVwapM2[1], 0.0)
+        aVwapWeight := priorWeight + volume
+        if volume > 0.0
+            float delta = na(priorMean) ? 0.0 : vwapSource - priorMean
+            aVwapMean := na(priorMean) ? vwapSource : priorMean + volume / aVwapWeight * delta
+            aVwapM2 := priorM2 + volume * delta * (vwapSource - aVwapMean)
+        else
+            aVwapMean := priorMean
+            aVwapM2 := priorM2
+    else
+        aVwapWeight := 0.0
+        aVwapMean := na
+        aVwapM2 := 0.0
+float sessionVwap = inRth and aVwapValid and aVwapWeight > 0.0 ? aVwapMean : na
 
 var int openingRangeEndTime = na
 var float openingRangeHigh = na
 var float openingRangeLow = na
 var bool openingRangeFinalized = false
-if rthStart
-    openingRangeEndTime := time + openingRangeMinutes * 60 * 1000
-    openingRangeHigh := high
-    openingRangeLow := low
+var bool aOrValid = false
+var int aOrLastClose = na
+
+if newCalendarDay or rthStart
+    openingRangeEndTime := rthStart ? aRthStartTs + openingRangeMinutes * 60000 : na
+    openingRangeHigh := na
+    openingRangeLow := na
     openingRangeFinalized := false
+    aOrValid := rthStart and aRthCoverage and openingRangeEndTime <= aRthEndTs and (openingRangeMinutes * 60000) % aBarMs == 0
+    aOrLastClose := na
+
 bool inOpeningRange = inRth and not na(openingRangeEndTime) and time < openingRangeEndTime
-if inOpeningRange and not rthStart
-    openingRangeHigh := math.max(openingRangeHigh, high)
-    openingRangeLow := math.min(openingRangeLow, low)
-if inRth and not inOpeningRange and not openingRangeFinalized and not na(openingRangeEndTime)
-    openingRangeFinalized := true
-bool openingRangeTimeframeWarning = timeframe.in_seconds() > openingRangeMinutes * 60
+if inOpeningRange
+    aOrValid := aOrValid and aRthCoverage and time_close <= openingRangeEndTime and (na(aOrLastClose) ? time == aRthStartTs : time == aOrLastClose)
+    if aOrValid
+        openingRangeHigh := na(openingRangeHigh) ? high : math.max(openingRangeHigh, high)
+        openingRangeLow := na(openingRangeLow) ? low : math.min(openingRangeLow, low)
+        aOrLastClose := time_close
+        if barstate.isconfirmed and time_close == openingRangeEndTime
+            openingRangeFinalized := true
+
+    else
+        openingRangeHigh := na
+        openingRangeLow := na
+if not openingRangeFinalized and not inOpeningRange and not na(openingRangeEndTime) and time >= openingRangeEndTime
+    openingRangeHigh := na
+    openingRangeLow := na
+bool openingRangeTimeframeWarning = not aSessionConfig or openingRangeMinutes * 60000 % aBarMs != 0
 
 float fastEma = ta.ema(close, fastEmaLength)
 float slowEma = ta.ema(close, slowEmaLength)
@@ -356,7 +428,7 @@ float structureScore = f_weighted3(vwapStructureScore, 0.60, openingRangeScore, 
 
 float rsiValue = ta.rsi(rsiSource, rsiLength)
 float rsiMomentumScore = not na(rsiValue) ? f_bound((rsiValue - 50.0) / 20.0) : na
-float momentumReturn = close[momentumLookback] > 0.0 ? math.log(close / close[momentumLookback]) : na
+float momentumReturn = close > 0.0 and close[momentumLookback] > 0.0 ? math.log(close / close[momentumLookback]) : na
 float expectedMove = atrPct * math.sqrt(momentumLookback)
 float momentumReturnNorm = not na(momentumReturn) and expectedMove > 0.0 ? momentumReturn / expectedMove : na
 float returnMomentumScore = not na(momentumReturnNorm) ? f_bound(momentumReturnNorm / momentumScale) : na
@@ -365,25 +437,67 @@ float momentumDeltaScore = not na(momentumDeltaRaw) ? f_bound(momentumDeltaRaw /
 float momentumScore = f_weighted3(returnMomentumScore, 0.55, rsiMomentumScore, 0.35, momentumDeltaScore, 0.10)
 
 string regularSessionTicker = ticker.new(syminfo.prefix, syminfo.ticker, session.regular)
-[_, _, barRvolRaw] = request.security(
-     regularSessionTicker,
-     timeframe.period,
-     tvta.relativeVolume(rvolLookbackDays, "D", false, adjustRealtimeRvol),
-     gaps = barmerge.gaps_on,
-     lookahead = barmerge.lookahead_off
-)
-[_, _, cumulativeRvolRaw] = request.security(
-     regularSessionTicker,
-     timeframe.period,
-     tvta.relativeVolume(rvolLookbackDays, "D", true, adjustRealtimeRvol),
-     gaps = barmerge.gaps_on,
-     lookahead = barmerge.lookahead_off
-)
-float barRvol = inRth ? barRvolRaw : na
-float cumulativeRvol = inRth ? cumulativeRvolRaw : na
+int aExpectedSlots = aSessionConfig and (aRthEndTs - aRthStartTs) % aBarMs == 0 ? int((aRthEndTs - aRthStartTs) / aBarMs) : 0
+const int A_MAX_SLOTS = 500
+bool aSlotConfig = aExpectedSlots > 0 and aExpectedSlots <= A_MAX_SLOTS
+int aSlot = aRthBar and aSlotConfig ? int((time - aRthStartTs) / aBarMs) : -1
+bool aSlotValid = aSlot >= 0 and aSlot < aExpectedSlots
+var float[] aBarHistory = array.new_float(A_MAX_SLOTS * rvolLookbackDays, na)
+var float[] aCumHistory = array.new_float(A_MAX_SLOTS * rvolLookbackDays, na)
+var float[] aBarSums = array.new_float(A_MAX_SLOTS, 0.0)
+var float[] aCumSums = array.new_float(A_MAX_SLOTS, 0.0)
+var int[] aHistoryDays = array.new_int(rvolLookbackDays, -1)
+var float[] aPendingBar = array.new_float(A_MAX_SLOTS, na)
+var float[] aPendingCum = array.new_float(A_MAX_SLOTS, na)
+var int aPendingLast = -1
+var int aPendingDay = -1
+var int aPendingExpected = 0
+var float aCumVolume = 0.0
+if rthStart
+    if aPendingDay >= 0 and aPendingDay != calendarDayKey and aPendingExpected > 0 and aPendingLast == aPendingExpected - 1 and array.indexof(aHistoryDays, aPendingDay) < 0
+        bool aAllSlots = true
+        for aIndex = 0 to aPendingExpected - 1
+            if na(array.get(aPendingBar, aIndex)) or na(array.get(aPendingCum, aIndex))
+                aAllSlots := false
+        if aAllSlots
+            int aFirstFree = array.indexof(aHistoryDays, -1)
+            int aWrite = aFirstFree >= 0 ? aFirstFree : array.indexof(aHistoryDays, array.min(aHistoryDays))
+            for aIndex = 0 to aPendingExpected - 1
+                int aHistoryIndex = aIndex * rvolLookbackDays + aWrite
+                float aOldBar = nz(array.get(aBarHistory, aHistoryIndex), 0.0)
+                float aOldCum = nz(array.get(aCumHistory, aHistoryIndex), 0.0)
+                float aNewBar = array.get(aPendingBar, aIndex)
+                float aNewCum = array.get(aPendingCum, aIndex)
+                array.set(aBarHistory, aHistoryIndex, aNewBar)
+                array.set(aCumHistory, aHistoryIndex, aNewCum)
+                array.set(aBarSums, aIndex, array.get(aBarSums, aIndex) - aOldBar + aNewBar)
+                array.set(aCumSums, aIndex, array.get(aCumSums, aIndex) - aOldCum + aNewCum)
+            array.set(aHistoryDays, aWrite, aPendingDay)
+    aCumVolume := aRthVolumeValid ? volume : na
+    array.fill(aPendingBar, na)
+    array.fill(aPendingCum, na)
+    aPendingLast := -1
+    aPendingDay := calendarDayKey
+    aPendingExpected := aSlotConfig and not aShortenedDay ? aExpectedSlots : 0
+else if inRth
+    aCumVolume := aRthVolumeValid and not na(aCumVolume[1]) ? aCumVolume[1] + volume : na
+int aFirstEmpty = array.indexof(aHistoryDays, -1)
+int aSamples = aFirstEmpty >= 0 ? aFirstEmpty : rvolLookbackDays
+float aBarBaseline = aSlotValid and aSamples >= math.min(rvolMinimumSamples, rvolLookbackDays) ? array.get(aBarSums, aSlot) / aSamples : na
+float aCumBaseline = aSlotValid and aSamples >= math.min(rvolMinimumSamples, rvolLookbackDays) ? array.get(aCumSums, aSlot) / aSamples : na
+float aElapsedFraction = barstate.isrealtime and not barstate.isconfirmed and aBarMs > 0 ? f_clamp(float(timenow - time) / aBarMs, 0.25, 1.0) : 1.0
+float aProjectedVolume = aRthVolumeValid ? (adjustRealtimeRvol ? volume / aElapsedFraction : volume) : na
+float aProjectedCumulative = aRthVolumeValid ? aCumVolume - volume + aProjectedVolume : na
+float barRvol = aSlotValid and aRthVolumeValid and aBarBaseline > 0.0 ? aProjectedVolume / aBarBaseline : na
+float cumulativeRvol = aSlotValid and aRthVolumeValid and aCumBaseline > 0.0 ? aProjectedCumulative / aCumBaseline : na
+if barstate.isconfirmed and aSlotValid and aRthVolumeValid
+    array.set(aPendingBar, aSlot, volume)
+    array.set(aPendingCum, aSlot, aCumVolume)
+    aPendingLast := aSlot
+
 float barRange = math.max(high - low, math.max(atrSafe * 0.02, syminfo.mintick))
 float closeLocationValue = f_clamp((2.0 * close - high - low) / barRange, -1.0, 1.0)
-float oneBarReturnNorm = close[1] > 0.0 ? math.log(close / close[1]) / atrPct : na
+float oneBarReturnNorm = not rthStart and close > 0.0 and close[1] > 0.0 ? math.log(close / close[1]) / atrPct : na
 float returnDirection = not na(oneBarReturnNorm) ? f_sat(oneBarReturnNorm / participationReturnScale) : 0.0
 float directionalProxy = f_clamp(0.65 * closeLocationValue + 0.35 * returnDirection, -1.0, 1.0)
 float barIntensity = not na(barRvol) and barRvol > 0.0 ? f_sat(math.max(math.log(barRvol), 0.0) / rvolLogScale) : na
@@ -394,37 +508,75 @@ float participationQuality = not na(participationIntensity) ? 100.0 * participat
 
 var int rthBarCount = 0
 if rthStart
-    rthBarCount := 1
+    rthBarCount := aRthCoverage ? 1 : 0
 else if inRth
-    rthBarCount := rthBarCount + 1
+    rthBarCount := aRthCoverage ? rthBarCount[1] + 1 : 0
 else
     rthBarCount := 0
-float persistenceDivisor = math.max(math.min(persistenceLength, rthBarCount), 1)
-float vwapPersistenceInput = inRth and not na(sessionVwap) ? f_sign(close - sessionVwap) : 0.0
-float emaPersistenceInput = inRth ? f_sign(fastEma - slowEma) : 0.0
-float returnPersistenceInput = inRth and close[1] > 0.0 ? f_sign(math.log(close / close[1])) : 0.0
-float vwapPersistenceAverage = ta.sma(vwapPersistenceInput, persistenceLength)
-float emaPersistenceAverage = ta.sma(emaPersistenceInput, persistenceLength)
-float returnPersistenceAverage = ta.sma(returnPersistenceInput, persistenceLength)
-float vwapPersistence = inRth ? vwapPersistenceAverage * persistenceLength / persistenceDivisor : na
-float emaPersistence = inRth ? emaPersistenceAverage * persistenceLength / persistenceDivisor : na
-float returnPersistence = inRth ? returnPersistenceAverage * persistenceLength / persistenceDivisor : na
+float vwapPersistenceInput = inRth and not na(sessionVwap) ? f_sign(close - sessionVwap) : na
+float emaPersistenceInput = inRth and not na(fastEma) and not na(slowEma) ? f_sign(fastEma - slowEma) : na
+float returnPersistenceInput = inRth and not rthStart and close > 0.0 and close[1] > 0.0 ? f_sign(math.log(close / close[1])) : na
+float vwapPersistence = na
+float emaPersistence = na
+float returnPersistence = na
+if inRth and rthBarCount > 0
+    int limit = math.min(persistenceLength, rthBarCount)
+    float vwapSum = 0.0
+    float emaSum = 0.0
+    float returnSum = 0.0
+    int vwapCount = 0
+    int emaCount = 0
+    int returnCount = 0
+    for i = 0 to limit - 1
+        if not na(vwapPersistenceInput[i])
+            vwapSum += vwapPersistenceInput[i]
+            vwapCount += 1
+        if not na(emaPersistenceInput[i])
+            emaSum += emaPersistenceInput[i]
+            emaCount += 1
+        if not na(returnPersistenceInput[i])
+            returnSum += returnPersistenceInput[i]
+            returnCount += 1
+    vwapPersistence := vwapCount > 0 ? vwapSum / vwapCount : na
+    emaPersistence := emaCount > 0 ? emaSum / emaCount : na
+    returnPersistence := returnCount > 0 ? returnSum / returnCount : na
 float persistenceScore = inRth ? 100.0 * f_weighted3(vwapPersistence, 0.40, emaPersistence, 0.35, returnPersistence, 0.25) : na
 persistenceScore := not na(persistenceScore) ? f_clamp(persistenceScore, -100.0, 100.0) : na
 
 float volatilityShortAtr = ta.atr(volatilityShortLength)
 float volatilityLongAtr = ta.atr(volatilityLongLength)
 float volatilityRatio = not na(volatilityLongAtr) and volatilityLongAtr > 0.0 ? volatilityShortAtr / volatilityLongAtr : na
-float volatilityMean = ta.sma(volatilityRatio, volatilityZLookback)
-float volatilityDeviation = ta.stdev(volatilityRatio, volatilityZLookback)
+float volatilityMean = ta.sma(volatilityRatio, volatilityZLookback)[1]
+float volatilityDeviation = ta.stdev(volatilityRatio, volatilityZLookback)[1]
 float volatilityZ = not na(volatilityDeviation) and volatilityDeviation > 0.0 ? (volatilityRatio - volatilityMean) / volatilityDeviation : na
 float volatilityScore = not na(volatilityZ) ? f_clamp(50.0 + 50.0 * f_sat(volatilityZ / volatilityZScale), 0.0, 100.0) : na
 float volatilityRelevance = not na(volatilityScore) ? f_clamp(100.0 - 1.5 * math.abs(volatilityScore - 65.0), 0.0, 100.0) : na
 
-[htf1hScore, htf1hQuality] = request.security(regularSessionTicker, "60", f_htfMetricsConfirmed(), gaps = barmerge.gaps_off, lookahead = barmerge.lookahead_on)
-[htf4hScore, htf4hQuality] = request.security(regularSessionTicker, "240", f_htfMetricsConfirmed(), gaps = barmerge.gaps_off, lookahead = barmerge.lookahead_on)
-[htf1dScore, htf1dQuality] = request.security(regularSessionTicker, "1D", f_htfMetricsConfirmed(), gaps = barmerge.gaps_off, lookahead = barmerge.lookahead_on)
-[htf1wScore, htf1wQuality] = request.security(regularSessionTicker, "1W", f_htfMetricsConfirmed(), gaps = barmerge.gaps_off, lookahead = barmerge.lookahead_on)
+// Each written call has independent scalar series. No numerical or drawing arrays.
+f_aRetainHtf(float rawScore, float rawQuality, int rawClose, int maxAgeHours) =>
+    var float storedScore = na
+    var float storedQuality = na
+    var int storedClose = na
+    bool validRaw = not na(rawScore) and not na(rawQuality) and not na(rawClose) and rawClose <= time and rawScore >= -100.0 and rawScore <= 100.0 and rawQuality >= 0.0 and rawQuality <= 100.0
+    bool newer = validRaw and (na(storedClose[1]) or rawClose > storedClose[1])
+    storedScore := newer ? rawScore : storedScore[1]
+    storedQuality := newer ? rawQuality : storedQuality[1]
+    storedClose := newer ? rawClose : storedClose[1]
+    float age = not na(storedClose) ? (time - storedClose) / 3600000.0 : na
+    bool fresh = not na(age) and age >= 0.0 and age <= maxAgeHours
+    bool active = validRaw and rawClose == storedClose
+    int state = na(storedClose) ? 0 : not fresh ? 3 : active ? 1 : 2
+    [fresh ? storedScore : na, fresh ? storedQuality : na, state, age]
+
+[aRaw1h, aQuality1h, aClose1h] = request.security(regularSessionTicker, "60", f_htfMetricsConfirmed(), gaps = barmerge.gaps_off, lookahead = barmerge.lookahead_on)
+[aRaw4h, aQuality4h, aClose4h] = request.security(regularSessionTicker, "240", f_htfMetricsConfirmed(), gaps = barmerge.gaps_off, lookahead = barmerge.lookahead_on)
+[aRaw1d, aQuality1d, aClose1d] = request.security(regularSessionTicker, "1D", f_htfMetricsConfirmed(), gaps = barmerge.gaps_off, lookahead = barmerge.lookahead_on)
+[aRaw1w, aQuality1w, aClose1w] = request.security(regularSessionTicker, "1W", f_htfMetricsConfirmed(), gaps = barmerge.gaps_off, lookahead = barmerge.lookahead_on)
+[htf1hScore, htf1hQuality, aState1h, aAge1h] = f_aRetainHtf(aRaw1h, aQuality1h, aClose1h, aMaxAge1h)
+[htf4hScore, htf4hQuality, aState4h, aAge4h] = f_aRetainHtf(aRaw4h, aQuality4h, aClose4h, aMaxAge4h)
+[htf1dScore, htf1dQuality, aState1d, aAge1d] = f_aRetainHtf(aRaw1d, aQuality1d, aClose1d, aMaxAge1d)
+[htf1wScore, htf1wQuality, aState1w, aAge1w] = f_aRetainHtf(aRaw1w, aQuality1w, aClose1w, aMaxAge1w)
+
 float htfNumerator = 0.0
 float htfDenominator = 0.0
 float htfMagnitude = 0.0
@@ -463,10 +615,15 @@ float htfCoherence = htfMagnitude > 0.0 ? f_clamp(math.abs(htfNumerator) / htfMa
 float htfAverageMagnitude = htfDenominator > 0.0 ? htfMagnitude / htfDenominator : na
 float htfAverageQuality = htfQualityDenominator > 0.0 ? htfQualityNumerator / htfQualityDenominator : na
 float htfConvictionBase = f_weighted2(htfAverageMagnitude, 0.45, htfAverageQuality, 0.55)
-float htfConviction = not na(htfConvictionBase) and not na(htfCoherence) ? f_clamp(htfConvictionBase * htfCoherence, 0.0, 100.0) : na
+float htfCoverage = math.min(htfDenominator, htfQualityDenominator)
+float htfConviction = not na(htfConvictionBase) and not na(htfCoherence) ? f_clamp(htfConvictionBase * htfCoherence * htfCoverage, 0.0, 100.0) : na
 float htfTacticalScore = f_weighted2(htf1hScore, 0.55, htf4hScore, 0.45)
 float htfMacroScore = f_weighted2(htf1dScore, 0.65, htf1wScore, 0.35)
 string htfBreadthText = f_htfBreadthText(htf1hScore, htf4hScore, htf1dScore, htf1wScore, htfDirectionalThreshold)
+int aHtfMask = (not na(htf1hScore) ? 1 : 0) + (not na(htf4hScore) ? 2 : 0) + (not na(htf1dScore) ? 4 : 0) + (not na(htf1wScore) ? 8 : 0)
+bool aAnyRetained = aState1h == 2 or aState4h == 2 or aState1d == 2 or aState1w == 2
+bool aHtfMembershipStable = not includeHigherTimeframes or aHtfMask == aHtfMask[1]
+string aHtfStatus = aHtfMask == 0 ? "No valid HTF" : htfBreadthText + (aAnyRetained ? " · Held" : "")
 
 float localWeightScale = includeHigherTimeframes ? 0.85 : 1.0
 float trendWeight = 0.26 * localWeightScale
@@ -499,18 +656,20 @@ if not na(persistenceScore)
     contextDenominator := contextDenominator + persistenceWeight
     contextMagnitude := contextMagnitude + persistenceWeight * math.abs(persistenceScore)
 if htfWeight > 0.0 and not na(htfScore)
-    contextNumerator := contextNumerator + htfWeight * htfScore
-    contextDenominator := contextDenominator + htfWeight
-    contextMagnitude := contextMagnitude + htfWeight * math.abs(htfScore)
+    float observedHtfWeight = htfWeight * htfCoverage
+    contextNumerator := contextNumerator + observedHtfWeight * htfScore
+    contextDenominator := contextDenominator + observedHtfWeight
+    contextMagnitude := contextMagnitude + observedHtfWeight * math.abs(htfScore)
 float contextDirection = contextDenominator > 0.0 ? f_clamp(contextNumerator / contextDenominator, -100.0, 100.0) : na
 float contextCoherence = contextMagnitude > 0.0 ? f_clamp(math.abs(contextNumerator) / contextMagnitude, 0.0, 1.0) : 0.0
 float contextAverageMagnitude = contextDenominator > 0.0 ? contextMagnitude / contextDenominator : 0.0
 float agreementScore = f_clamp(contextAverageMagnitude * contextCoherence, 0.0, 100.0)
 float contextConfidence = f_weighted4(agreementScore, 0.45, participationQuality, 0.30, volatilityRelevance, 0.15, not na(persistenceScore) ? math.abs(persistenceScore) : na, 0.10)
-contextConfidence := not na(contextConfidence) ? f_clamp(contextConfidence, 0.0, 100.0) : na
+float contextCoverage = f_clamp(contextDenominator, 0.0, 1.0)
+contextConfidence := not na(contextConfidence) and not na(contextDirection) ? f_clamp(contextConfidence * contextCoverage * (0.50 + 0.50 * contextCoherence), 0.0, 100.0) : na
 
 var int regimeState = REGIME_BALANCED
-if barstate.isconfirmed and not na(contextDirection)
+if aChartSupported and barstate.isconfirmed and not na(contextDirection)
     regimeState := f_updateRegime(regimeState, contextDirection)
 string regimeText = f_regimeText(regimeState)
 color regimeColor = f_regimeColor(regimeState)
@@ -526,14 +685,14 @@ int legacyScore = legacyVwapVote + legacyRsiVote + legacyEmaVote + legacyOrVote 
 
 float scaledRvol = na(barRvol) ? na : math.min(barRvol / rvolDisplayCap, 1.0) * 100.0
 color rvolColumnColor = na(participationScore) ? color.new(neutralColor, 88) : participationScore >= 0.0 ? color.new(bullishColor, 82) : color.new(bearishColor, 82)
-plot(showRvol ? scaledRvol : na, "RVOL normalized", color = rvolColumnColor, style = plot.style_columns, linewidth = 1, histbase = 0)
-zeroPlot = plot(0.0, "Context Fill Baseline", color = color.new(neutralColor, 100), linewidth = 1)
-contextPlot = plot(showContextLine ? contextDirection : na, "Context Direction", color = regimeColor, linewidth = 3)
-fill(contextPlot, zeroPlot, color = showContextLine ? color.new(regimeColor, 91) : na, title = "Context fill")
-plot(showConfidenceLine ? contextConfidence : na, "Confidence Line", color = color.new(secondaryColor, 15), linewidth = 1)
-plot(showRsiMomentum ? rsiMomentumScore : na, "RSI Momentum", color = color.new(brandColor, 25), linewidth = 1)
-plot(showHtfComposite ? htfScore : na, "HTF Composite", color = color.new(#FBBF24, 20), linewidth = 2)
-plot(showLegacyComparison ? legacyScore * 20.0 : na, "Legacy v0.1 Score x20", color = color.new(warningColor, 30), linewidth = 1)
+plot(aChartSupported ? (showRvol ? scaledRvol : na) : na, "RVOL normalized", color = rvolColumnColor, style = plot.style_columns, linewidth = 1, histbase = 0)
+zeroPlot = plot(aChartSupported ? (0.0) : na, "Context Fill Baseline", color = color.new(neutralColor, 100), linewidth = 1)
+contextPlot = plot(aChartSupported ? (showContextLine ? contextDirection : na) : na, "Context Direction", color = regimeColor, linewidth = 3)
+fill(contextPlot, zeroPlot, color = aChartSupported and showContextLine ? color.new(regimeColor, 91) : na, title = "Context fill")
+plot(aChartSupported ? (showConfidenceLine ? contextConfidence : na) : na, "Confidence Line", color = color.new(secondaryColor, 15), linewidth = 1)
+plot(aChartSupported ? (showRsiMomentum ? rsiMomentumScore : na) : na, "RSI Momentum", color = color.new(brandColor, 25), linewidth = 1)
+plot(aChartSupported ? (showHtfComposite ? htfScore : na) : na, "HTF Composite", color = color.new(#FBBF24, 20), linewidth = 2)
+plot(aChartSupported ? (showLegacyComparison ? legacyScore * 20.0 : na) : na, "Legacy v0.1 Score x20", color = color.new(warningColor, 30), linewidth = 1)
 
 hline(100.0, "Maximum", color = color.new(neutralColor, 100))
 hline(75.0, "+75 Strong Bull", color = color.new(bullishColor, 70), linestyle = hline.style_dotted)
@@ -545,35 +704,46 @@ hline(-45.0, "-45 Bear", color = color.new(bearishColor, 78), linestyle = hline.
 hline(-75.0, "-75 Strong Bear", color = color.new(bearishColor, 70), linestyle = hline.style_dotted)
 hline(-100.0, "Minimum", color = color.new(neutralColor, 100))
 
-bgcolor(showRegimeBackground ? color.new(regimeColor, regimeBackgroundTransparency) : na, title = "Context regime background")
+bgcolor(aChartSupported and showRegimeBackground ? color.new(regimeColor, regimeBackgroundTransparency) : na, title = "Context regime background")
 
-plot(contextDirection, "Context Score", display = showResearchValues ? display.data_window : display.none)
-plot(contextConfidence, "Context Confidence", display = showResearchValues ? display.data_window : display.none)
-plot(agreementScore, "Agreement Score", display = showResearchValues ? display.data_window : display.none)
-plot(contextCoherence * 100.0, "Directional Coherence", display = showResearchValues ? display.data_window : display.none)
-plot(trendScore, "Trend Score", display = showResearchValues ? display.data_window : display.none)
-plot(structureScore, "Structure Score", display = showResearchValues ? display.data_window : display.none)
-plot(momentumScore, "Momentum Score", display = showResearchValues ? display.data_window : display.none)
-plot(participationScore, "Participation Score", display = showResearchValues ? display.data_window : display.none)
-plot(persistenceScore, "Persistence Score", display = showResearchValues ? display.data_window : display.none)
-plot(volatilityScore, "Volatility Score", display = showResearchValues ? display.data_window : display.none)
-plot(barRvol, "Bar RVOL", display = showResearchValues ? display.data_window : display.none)
-plot(cumulativeRvol, "Cumulative RVOL", display = showResearchValues ? display.data_window : display.none)
-plot(htfScore, "HTF Score", display = showResearchValues ? display.data_window : display.none)
-plot(htfConviction, "HTF Conviction", display = showResearchValues ? display.data_window : display.none)
-plot(htfCoherence * 100.0, "HTF Directional Coherence", display = showResearchValues ? display.data_window : display.none)
-plot(htfTacticalScore, "HTF Tactical Score", display = showResearchValues ? display.data_window : display.none)
-plot(htfMacroScore, "HTF Macro Score", display = showResearchValues ? display.data_window : display.none)
-plot(htf1hScore, "1H Trend Score", display = showResearchValues ? display.data_window : display.none)
-plot(htf4hScore, "4H Trend Score", display = showResearchValues ? display.data_window : display.none)
-plot(htf1dScore, "1D Trend Score", display = showResearchValues ? display.data_window : display.none)
-plot(htf1wScore, "1W Trend Score", display = showResearchValues ? display.data_window : display.none)
-plot(htf1hQuality, "1H Trend Quality", display = showResearchValues ? display.data_window : display.none)
-plot(htf4hQuality, "4H Trend Quality", display = showResearchValues ? display.data_window : display.none)
-plot(htf1dQuality, "1D Trend Quality", display = showResearchValues ? display.data_window : display.none)
-plot(htf1wQuality, "1W Trend Quality", display = showResearchValues ? display.data_window : display.none)
-plot(zonePreference, "Zone Preference", display = showResearchValues ? display.data_window : display.none)
-plot(legacyScore, "Legacy Context Score", display = showResearchValues ? display.data_window : display.none)
+plot(aChartSupported ? (contextDirection) : na, "Context Score", display = showResearchValues ? display.data_window : display.none)
+plot(aChartSupported ? (contextCoverage * 100.0) : na, "Context evidence coverage", display = showResearchValues ? display.data_window : display.none)
+plot(aChartSupported ? (htfCoverage * 100.0) : na, "HTF evidence coverage", display = showResearchValues ? display.data_window : display.none)
+plot(aChartSupported ? aState1h : na, "1H HTF status (0 missing / 1 active / 2 held / 3 stale)", display = showResearchValues ? display.data_window : display.none)
+plot(aChartSupported ? aAge1h : na, "1H HTF age hours", display = showResearchValues ? display.data_window : display.none)
+plot(aChartSupported ? aState4h : na, "4H HTF status (0 missing / 1 active / 2 held / 3 stale)", display = showResearchValues ? display.data_window : display.none)
+plot(aChartSupported ? aAge4h : na, "4H HTF age hours", display = showResearchValues ? display.data_window : display.none)
+plot(aChartSupported ? aState1d : na, "Daily HTF status (0 missing / 1 active / 2 held / 3 stale)", display = showResearchValues ? display.data_window : display.none)
+plot(aChartSupported ? aAge1d : na, "Daily HTF age hours", display = showResearchValues ? display.data_window : display.none)
+plot(aChartSupported ? aState1w : na, "Weekly HTF status (0 missing / 1 active / 2 held / 3 stale)", display = showResearchValues ? display.data_window : display.none)
+plot(aChartSupported ? aAge1w : na, "Weekly HTF age hours", display = showResearchValues ? display.data_window : display.none)
+plot(aChartSupported ? (aSamples) : na, "Complete RVOL baseline sessions", display = showResearchValues ? display.data_window : display.none)
+plot(aChartSupported ? (contextConfidence) : na, "Context Confidence", display = showResearchValues ? display.data_window : display.none)
+plot(aChartSupported ? (agreementScore) : na, "Agreement Score", display = showResearchValues ? display.data_window : display.none)
+plot(aChartSupported ? (contextCoherence * 100.0) : na, "Directional Coherence", display = showResearchValues ? display.data_window : display.none)
+plot(aChartSupported ? (trendScore) : na, "Trend Score", display = showResearchValues ? display.data_window : display.none)
+plot(aChartSupported ? (structureScore) : na, "Structure Score", display = showResearchValues ? display.data_window : display.none)
+plot(aChartSupported ? (momentumScore) : na, "Momentum Score", display = showResearchValues ? display.data_window : display.none)
+plot(aChartSupported ? (participationScore) : na, "Participation Score", display = showResearchValues ? display.data_window : display.none)
+plot(aChartSupported ? (persistenceScore) : na, "Persistence Score", display = showResearchValues ? display.data_window : display.none)
+plot(aChartSupported ? (volatilityScore) : na, "Volatility Score", display = showResearchValues ? display.data_window : display.none)
+plot(aChartSupported ? (barRvol) : na, "Bar RVOL", display = showResearchValues ? display.data_window : display.none)
+plot(aChartSupported ? (cumulativeRvol) : na, "Cumulative RVOL", display = showResearchValues ? display.data_window : display.none)
+plot(aChartSupported ? (htfScore) : na, "HTF Score", display = showResearchValues ? display.data_window : display.none)
+plot(aChartSupported ? (htfConviction) : na, "HTF Conviction", display = showResearchValues ? display.data_window : display.none)
+plot(aChartSupported ? (htfCoherence * 100.0) : na, "HTF Directional Coherence", display = showResearchValues ? display.data_window : display.none)
+plot(aChartSupported ? (htfTacticalScore) : na, "HTF Tactical Score", display = showResearchValues ? display.data_window : display.none)
+plot(aChartSupported ? (htfMacroScore) : na, "HTF Macro Score", display = showResearchValues ? display.data_window : display.none)
+plot(aChartSupported ? (htf1hScore) : na, "1H Trend Score", display = showResearchValues ? display.data_window : display.none)
+plot(aChartSupported ? (htf4hScore) : na, "4H Trend Score", display = showResearchValues ? display.data_window : display.none)
+plot(aChartSupported ? (htf1dScore) : na, "1D Trend Score", display = showResearchValues ? display.data_window : display.none)
+plot(aChartSupported ? (htf1wScore) : na, "1W Trend Score", display = showResearchValues ? display.data_window : display.none)
+plot(aChartSupported ? (htf1hQuality) : na, "1H Trend Quality", display = showResearchValues ? display.data_window : display.none)
+plot(aChartSupported ? (htf4hQuality) : na, "4H Trend Quality", display = showResearchValues ? display.data_window : display.none)
+plot(aChartSupported ? (htf1dQuality) : na, "1D Trend Quality", display = showResearchValues ? display.data_window : display.none)
+plot(aChartSupported ? (htf1wQuality) : na, "1W Trend Quality", display = showResearchValues ? display.data_window : display.none)
+plot(aChartSupported ? (zonePreference) : na, "Zone Preference", display = showResearchValues ? display.data_window : display.none)
+plot(aChartSupported ? (legacyScore) : na, "Legacy Context Score", display = showResearchValues ? display.data_window : display.none)
 
 var table contextTable = table.new(
      position.top_right,
@@ -594,7 +764,14 @@ if barstate.islast
     color alternateBackground = showDashboard ? color.new(panelColor, 5) : invisible
     color headerBackground = showDashboard ? color.new(brandColor, 18) : invisible
     color hiddenText = color.new(textColor, 100)
-    if showDashboard
+    if showDashboard and not aChartSupported
+        for row = 1 to 9
+            for col = 0 to 2
+                table.cell(contextTable, col, row, "", bgcolor = invisible, text_color = hiddenText)
+        f_tableCell(contextTable, 0, 0, "Meridian -- Options Context", textColor, headerBackground, "Left")
+        f_tableCell(contextTable, 0, 9, "Data", neutralColor, rowBackground, "Left")
+        f_tableCell(contextTable, 2, 9, "USE 1–59M", warningColor, rowBackground, "Right")
+    else if showDashboard
         f_tableCell(contextTable, 0, 0, "Meridian -- Options Context", textColor, headerBackground, "Left")
         f_tableCell(contextTable, 0, 1, "Direction", neutralColor, rowBackground, "Left")
         f_tableCell(contextTable, 1, 1, f_scoreText(contextDirection), f_scoreColor(contextDirection), rowBackground, "Right")
@@ -607,7 +784,7 @@ if barstate.islast
         f_tableCell(contextTable, 2, 3, levelsBiasText, zonePreference > 0.0 ? bullishColor : zonePreference < 0.0 ? bearishColor : neutralColor, rowBackground, "Right")
         f_tableCell(contextTable, 0, 4, "HTF", neutralColor, alternateBackground, "Left")
         f_tableCell(contextTable, 1, 4, f_scoreText(htfScore), f_scoreColor(htfScore), alternateBackground, "Right")
-        f_tableCell(contextTable, 2, 4, htfBreadthText, f_scoreColor(htfScore), alternateBackground, "Right")
+        f_tableCell(contextTable, 2, 4, aHtfStatus, f_scoreColor(htfScore), alternateBackground, "Right")
         if dashboardMode == "Detailed"
             f_tableCell(contextTable, 0, 5, "Trend", neutralColor, rowBackground, "Left")
             f_tableCell(contextTable, 1, 5, f_scoreText(trendScore), f_scoreColor(trendScore), rowBackground, "Right")
@@ -637,29 +814,29 @@ if barstate.islast
             for col = 0 to 2
                 table.cell(contextTable, col, row, "", bgcolor = invisible, text_color = hiddenText)
 
-bool confirmedBar = barstate.isconfirmed
-bool enteredStrongBull = enableAlerts and confirmedBar and regimeState == REGIME_STRONG_BULL and regimeState[1] != REGIME_STRONG_BULL
-bool enteredStrongBear = enableAlerts and confirmedBar and regimeState == REGIME_STRONG_BEAR and regimeState[1] != REGIME_STRONG_BEAR
-bool enteredBullish = enableAlerts and confirmedBar and regimeState > REGIME_BALANCED and regimeState[1] <= REGIME_BALANCED
-bool enteredBearish = enableAlerts and confirmedBar and regimeState < REGIME_BALANCED and regimeState[1] >= REGIME_BALANCED
+bool confirmedBar = aChartSupported and barstate.isconfirmed
+bool enteredStrongBull = enableAlerts and confirmedBar and aHtfMembershipStable and regimeState == REGIME_STRONG_BULL and regimeState[1] != REGIME_STRONG_BULL
+bool enteredStrongBear = enableAlerts and confirmedBar and aHtfMembershipStable and regimeState == REGIME_STRONG_BEAR and regimeState[1] != REGIME_STRONG_BEAR
+bool enteredBullish = enableAlerts and confirmedBar and aHtfMembershipStable and regimeState > REGIME_BALANCED and regimeState[1] <= REGIME_BALANCED
+bool enteredBearish = enableAlerts and confirmedBar and aHtfMembershipStable and regimeState < REGIME_BALANCED and regimeState[1] >= REGIME_BALANCED
 bool highConfidenceDirectionalRaw = not na(contextDirection) and not na(contextConfidence) and math.abs(contextDirection) >= highConfidenceDirectionThreshold and contextConfidence >= highConfidenceThreshold
-bool highConfidenceDirectional = enableAlerts and confirmedBar and highConfidenceDirectionalRaw and not highConfidenceDirectionalRaw[1]
+bool highConfidenceDirectional = enableAlerts and confirmedBar and aHtfMembershipStable and highConfidenceDirectionalRaw and not highConfidenceDirectionalRaw[1]
 bool alignedParticipationRaw = not na(barRvol) and barRvol >= highRvolThreshold and not na(participationScore) and not na(contextDirection) and math.abs(contextDirection) >= 20.0 and f_sign(participationScore) == f_sign(contextDirection)
-bool alignedParticipationSurge = enableAlerts and confirmedBar and alignedParticipationRaw and not alignedParticipationRaw[1]
+bool alignedParticipationSurge = enableAlerts and confirmedBar and aHtfMembershipStable and alignedParticipationRaw and not alignedParticipationRaw[1]
 var int lastStrongBullBar = na
 var int lastStrongBearBar = na
 if enteredStrongBull
     lastStrongBullBar := bar_index
 if enteredStrongBear
     lastStrongBearBar := bar_index
-bool bullContextFailure = enableAlerts and confirmedBar and not na(lastStrongBullBar) and bar_index - lastStrongBullBar <= contextFailureWindow and contextDirection < 20.0 and contextDirection[1] >= 20.0
-bool bearContextFailure = enableAlerts and confirmedBar and not na(lastStrongBearBar) and bar_index - lastStrongBearBar <= contextFailureWindow and contextDirection > -20.0 and contextDirection[1] <= -20.0
+bool bullContextFailure = enableAlerts and confirmedBar and aHtfMembershipStable and not na(lastStrongBullBar) and bar_index - lastStrongBullBar <= contextFailureWindow and contextDirection < 20.0 and contextDirection[1] >= 20.0
+bool bearContextFailure = enableAlerts and confirmedBar and aHtfMembershipStable and not na(lastStrongBearBar) and bar_index - lastStrongBearBar <= contextFailureWindow and contextDirection > -20.0 and contextDirection[1] <= -20.0
 
-alertcondition(enteredStrongBull, "Strong Bull Context", "{{ticker}} entered Strong Bull context. Context: {{plot(\"Context Score\")}}.")
-alertcondition(enteredStrongBear, "Strong Bear Context", "{{ticker}} entered Strong Bear context. Context: {{plot(\"Context Score\")}}.")
-alertcondition(enteredBullish, "Bullish Context Transition", "{{ticker}} transitioned into bullish context. Context: {{plot(\"Context Score\")}}.")
-alertcondition(enteredBearish, "Bearish Context Transition", "{{ticker}} transitioned into bearish context. Context: {{plot(\"Context Score\")}}.")
-alertcondition(highConfidenceDirectional, "High-Confidence Directional Context", "{{ticker}} reached a high-confidence directional context. Context: {{plot(\"Context Score\")}} | Confidence: {{plot(\"Context Confidence\")}}.")
-alertcondition(alignedParticipationSurge, "Aligned RVOL Surge", "{{ticker}} printed a high-RVOL bar aligned with Context Direction. RVOL: {{plot(\"Bar RVOL\")}}.")
-alertcondition(bullContextFailure, "Bull Context Failure", "{{ticker}} lost a recent Strong Bull context within the configured failure window.")
-alertcondition(bearContextFailure, "Bear Context Failure", "{{ticker}} lost a recent Strong Bear context within the configured failure window.")
+alertcondition(aChartSupported and enteredStrongBull, "Strong Bull Context", "{{ticker}} entered Strong Bull context. Context: {{plot(\"Context Score\")}}.")
+alertcondition(aChartSupported and enteredStrongBear, "Strong Bear Context", "{{ticker}} entered Strong Bear context. Context: {{plot(\"Context Score\")}}.")
+alertcondition(aChartSupported and enteredBullish, "Bullish Context Transition", "{{ticker}} transitioned into bullish context. Context: {{plot(\"Context Score\")}}.")
+alertcondition(aChartSupported and enteredBearish, "Bearish Context Transition", "{{ticker}} transitioned into bearish context. Context: {{plot(\"Context Score\")}}.")
+alertcondition(aChartSupported and highConfidenceDirectional, "High-Confidence Directional Context", "{{ticker}} reached a high-confidence directional context. Context: {{plot(\"Context Score\")}} | Confidence: {{plot(\"Context Confidence\")}}.")
+alertcondition(aChartSupported and alignedParticipationSurge, "Aligned RVOL Surge", "{{ticker}} printed a high-RVOL bar aligned with Context Direction. RVOL: {{plot(\"Bar RVOL\")}}.")
+alertcondition(aChartSupported and bullContextFailure, "Bull Context Failure", "{{ticker}} lost a recent Strong Bull context within the configured failure window.")
+alertcondition(aChartSupported and bearContextFailure, "Bear Context Failure", "{{ticker}} lost a recent Strong Bear context within the configured failure window.")
