@@ -164,7 +164,7 @@ int a6WarmupBars = a61Preset == "Lightweight" ? 250 : a61Preset == "Standard" ? 
 int a61HtfBudget = a61Preset == "Lightweight" ? 600 : a61Preset == "Standard" ? 1600 : a61Preset == "Research" ? 3500 : a61CustomHtf
 int a61StaticBudget = a61Preset == "Lightweight" ? 30 : a61Preset == "Standard" ? 60 : 120
 bool a61UseHtf = input.bool(true, "Enable HTF requests", tooltip = "Off is a local-only diagnostic, not equivalent qualification.", group = G_GENERAL)
-bool a61Diag = input.bool(true, "Show A6.1 engine diagnostics", group = G_RESEARCH)
+bool a61Diag = input.bool(RESEARCH_BUILD, "Show A6.1 engine diagnostics", group = G_RESEARCH)
 bool a61Markers = input.bool(false, "Show unqualified entry-trigger dots (diagnostic)", group = G_RESEARCH)
 bool a6EarlyClose = input.bool(false, "Use one-date signal/RTH early close", group = G_GENERAL)
 int a6EarlyDate = input.int(20261127, "Early close date YYYYMMDD", group = G_GENERAL)
@@ -269,22 +269,22 @@ float a6CostTicks = input.float(0.0, "Modeled round-trip costs (ticks)", minval 
 bool a6RequireObjective = input.bool(false, "Require known structural objective", group = G_EXECUTION)
 int maximumRetainedTrades = input.int(20, "Maximum retained trades", minval = 3, maxval = MAX_TRADES, group = G_EXECUTION)
 
-color bullishSignalColor = input.color(#2DD4BF, "BUY / bullish", group = G_VISUAL)
-color bearishSignalColor = input.color(#F87171, "SELL / bearish", group = G_VISUAL)
-color bullishZoneColor = input.color(#2DD4BF, "Bullish setup zone", group = G_VISUAL)
-color bearishZoneColor = input.color(#F87171, "Bearish setup zone", group = G_VISUAL)
-color riskColor = input.color(#F87171, "Risk", group = G_VISUAL)
-color rewardColor = input.color(#2DD4BF, "Reward", group = G_VISUAL)
-color stopColor = input.color(#F87171, "Stop", group = G_VISUAL)
-color targetColor = input.color(#2DD4BF, "Targets", group = G_VISUAL)
-color accentColor = input.color(#8B5CF6, "Brand / header", group = G_VISUAL)
-color informationColor = input.color(#38BDF8, "Information", group = G_VISUAL)
-color neutralColor = input.color(#94A3B8, "Neutral", group = G_VISUAL)
-color pendingColor = input.color(#A1A1AA, "Pending / building", group = G_VISUAL)
-color warningColor = input.color(#FBBF24, "Warning", group = G_VISUAL)
-color panelColor = input.color(#090E17, "Dashboard background", group = G_VISUAL)
-color borderColor = input.color(#334155, "Dashboard border", group = G_VISUAL)
-color textColor = input.color(#F8FAFC, "Text", group = G_VISUAL)
+color bullishSignalColor = input.color(#B6A0E6, "BUY / bullish", group = G_VISUAL)
+color bearishSignalColor = input.color(#C77DAA, "SELL / bearish", group = G_VISUAL)
+color bullishZoneColor = input.color(#B6A0E6, "Bullish setup zone", group = G_VISUAL)
+color bearishZoneColor = input.color(#C77DAA, "Bearish setup zone", group = G_VISUAL)
+color riskColor = input.color(#C77DAA, "Risk", group = G_VISUAL)
+color rewardColor = input.color(#B6A0E6, "Reward", group = G_VISUAL)
+color stopColor = input.color(#C77DAA, "Stop", group = G_VISUAL)
+color targetColor = input.color(#B6A0E6, "Targets", group = G_VISUAL)
+color accentColor = input.color(#8B73C9, "Brand / header", group = G_VISUAL)
+color informationColor = input.color(#A5A6C7, "Information", group = G_VISUAL)
+color neutralColor = input.color(#A3A6B4, "Neutral", group = G_VISUAL)
+color pendingColor = input.color(#9C9DAA, "Pending / building", group = G_VISUAL)
+color warningColor = input.color(#D8B477, "Warning", group = G_VISUAL)
+color panelColor = input.color(#111119, "Dashboard background", group = G_VISUAL)
+color borderColor = input.color(#343240, "Dashboard border", group = G_VISUAL)
+color textColor = input.color(#ECEAF2, "Text", group = G_VISUAL)
 int setupZoneTransparency = input.int(86, "Confirmed setup transparency", minval = 78, maxval = 94, group = G_VISUAL)
 int riskTransparency = input.int(90, "Risk transparency", minval = 82, maxval = 96, group = G_VISUAL)
 int reward1Transparency = input.int(87, "Entry-to-1R transparency", minval = 80, maxval = 96, group = G_VISUAL)
@@ -1765,7 +1765,9 @@ string engineText = not indicatorEnabled ? "DISABLED" : engineSupported ? "READY
 string latestText = na(latestCandidateScore) ? "—" : str.tostring(latestCandidateScore) + " · " + latestCandidateZone
 string regimeText = f_regime_text(weightedRegimeScore)
 
-var table regimePanel = table.new(position.top_right, 2, 8, bgcolor = color.new(panelColor, 8), frame_color = color.new(borderColor, 25), frame_width = 1, border_color = color.new(borderColor, 78), border_width = 1)
+var table regimePanel = table.new(position.top_right, 2, RESEARCH_BUILD ? 8 : 5, bgcolor = color.new(panelColor, 8), frame_color = color.new(borderColor, 25), frame_width = 1, border_color = color.new(borderColor, 78), border_width = 1)
+if barstate.isfirst
+    table.merge_cells(regimePanel, 0, 0, 1, 0)
 if barstate.islast
     panelSize = f_label_size(panelTextSizeInput)
     color invisible = color.new(panelColor, 100)
@@ -1775,30 +1777,30 @@ if barstate.islast
     table.set_bgcolor(regimePanel, visible ? color.new(panelColor, 8) : invisible)
     table.set_frame_color(regimePanel, visible ? color.new(borderColor, 25) : color.new(borderColor, 100))
     table.set_border_color(regimePanel, visible ? color.new(borderColor, 78) : color.new(borderColor, 100))
-    table.cell(regimePanel, 0, 0, RESEARCH_BUILD ? "Meridian -- Futures Setups Research" : "Meridian -- Futures Setups", text_color = fg, bgcolor = visible ? color.new(accentColor, 72) : invisible, text_size = panelSize, text_halign = text.align_left)
-    table.cell(regimePanel, 1, 0, "", text_color = fg, bgcolor = visible ? color.new(accentColor, 72) : invisible, text_size = panelSize)
+    table.cell(regimePanel, 0, 0, RESEARCH_BUILD ? "Setups Research" : "Futures Setups · Experimental", text_color = fg, bgcolor = visible ? color.new(accentColor, 25) : invisible, text_size = panelSize, text_halign = text.align_left)
     table.cell(regimePanel, 0, 1, "Engine", text_color = muted, text_size = panelSize)
     table.cell(regimePanel, 1, 1, engineText, text_color = visible ? (engineSupported ? bullishSignalColor : warningColor) : color.new(textColor, 100), text_size = panelSize, text_halign = text.align_right)
     table.cell(regimePanel, 0, 2, "Regime", text_color = muted, text_size = panelSize)
     table.cell(regimePanel, 1, 2, regimeText, text_color = visible ? f_regime_color(weightedRegimeScore) : color.new(textColor, 100), text_size = panelSize, text_halign = text.align_right)
-    table.cell(regimePanel, 0, 3, "Sources", text_color = muted, text_size = panelSize)
-    table.cell(regimePanel, 1, 3, sourceTimeframeMode, text_color = fg, text_size = panelSize, text_halign = text.align_right)
-    table.cell(regimePanel, 0, 4, "Threshold", text_color = muted, text_size = panelSize)
-    table.cell(regimePanel, 1, 4, str.tostring(minimumScore) + " · " + str.tostring(minimumCategories) + " cats", text_color = fg, text_size = panelSize, text_halign = text.align_right)
-    table.cell(regimePanel, 0, 5, "Latest", text_color = muted, text_size = panelSize)
-    table.cell(regimePanel, 1, 5, latestText, text_color = fg, text_size = panelSize, text_halign = text.align_right)
-    table.cell(regimePanel, 0, 6, "Data", text_color = muted, text_size = panelSize)
-    table.cell(regimePanel, 1, 6, setupDataState, text_color = visible ? (setupDataStale ? warningColor : textColor) : color.new(textColor, 100), text_size = panelSize, text_halign = text.align_right)
-    table.cell(regimePanel, 0, 7, "HTF coverage", text_color = muted, text_size = panelSize)
-    table.cell(regimePanel, 1, 7, str.tostring(a6Coverage * 100, "#") + "%", text_color = fg, text_size = panelSize)
+    table.cell(regimePanel, 0, 3, "Data", text_color = muted, text_size = panelSize)
+    table.cell(regimePanel, 1, 3, setupDataState, text_color = visible ? (setupDataStale ? warningColor : textColor) : color.new(textColor, 100), text_size = panelSize, text_halign = text.align_right)
+    table.cell(regimePanel, 0, 4, "Setups", text_color = muted, text_size = panelSize)
+    table.cell(regimePanel, 1, 4, (RESEARCH_BUILD ? latestText : liveSignalCount > 0 ? "Selected: " + str.tostring(liveSignalCount) : "No qualified setup"), text_color = fg, text_size = panelSize, text_halign = text.align_right)
+    if RESEARCH_BUILD
+        table.cell(regimePanel, 0, 5, "Sources", text_color = muted, text_size = panelSize)
+        table.cell(regimePanel, 1, 5, sourceTimeframeMode, text_color = fg, text_size = panelSize, text_halign = text.align_right)
+        table.cell(regimePanel, 0, 6, "Threshold", text_color = muted, text_size = panelSize)
+        table.cell(regimePanel, 1, 6, str.tostring(minimumScore) + " · " + str.tostring(minimumCategories) + " cats", text_color = fg, text_size = panelSize, text_halign = text.align_right)
+        table.cell(regimePanel, 0, 7, "HTF coverage", text_color = muted, text_size = panelSize)
+        table.cell(regimePanel, 1, 7, str.tostring(a6Coverage * 100, "#") + "%", text_color = fg, text_size = panelSize)
 
 f_a61_state(int code) =>
     code == 1 ? "RAW" : code == 2 ? "HELD" : code == 3 ? "EXPIRED" : code == 4 ? "FUTURE TS" : code == 5 ? "INPUT N/A" : code == 6 ? "OFF" : code == 7 ? "OLD TS" : "MISSING"
 f_a61_cell(table t, int row, string key, string value) =>
     table.cell(t, 0, row, key, text_color = textColor, text_size = size.small)
     table.cell(t, 1, row, value, text_color = textColor, text_size = size.small)
-var table a61Panel = table.new(position.middle_right, 2, 15, bgcolor = panelColor)
-if barstate.islast and a61Diag
+var table a61Panel = table.new(position.middle_right, 2, 15, bgcolor = color.new(panelColor, 100))
+if barstate.islast and RESEARCH_BUILD and a61Diag
     int activeZonesNow = 0
     if array.size(zones) > 0
         for j = 0 to array.size(zones) - 1
@@ -1821,7 +1823,7 @@ if barstate.islast and a61Diag
     f_a61_cell(a61Panel, 12, "30m HTF / input", f_a61_state(a61Status30) + " / " + (na(a61Ready30) ? "n/a" : str.tostring(a61Ready30)))
     f_a61_cell(a61Panel, 13, "60m HTF / input", f_a61_state(a61Status60) + " / " + (na(a61Ready60) ? "n/a" : str.tostring(a61Ready60)))
     f_a61_cell(a61Panel, 14, "240m HTF / input", f_a61_state(a61Status240) + " / " + (na(a61Ready240) ? "n/a" : str.tostring(a61Ready240)))
-var table a6ResearchPanel = table.new(position.bottom_right, 4, 8, bgcolor = panelColor)
+var table a6ResearchPanel = table.new(position.bottom_right, 4, 8, bgcolor = color.new(panelColor, 100))
 if barstate.islast and RESEARCH_BUILD and a6ShowResearch
     table.cell(a6ResearchPanel, 0, 0, "Score", text_color = textColor)
     table.cell(a6ResearchPanel, 1, 0, "Signals", text_color = textColor)

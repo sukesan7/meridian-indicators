@@ -75,7 +75,7 @@ Use the same source revision, feed, instrument, settings, timeframe, candle type
 | Footprint: BTC/USD and supported futures where entitled | Raw row integrity, correct aligned coverage, no fake session profile; unsupported data remains unavailable. |
 | Native SDK playground: each fixture, both previews, input change and revised final candle | SDK typecheck/build, correct frames, no duplicate commitments or stale reference; verify visual rendering independently. |
 
-Run repository checks before committing. Native core benchmark can be repeated with `node development/benchmarks/a7-native.mjs` after `npm test`. To compare an old compiled build, pass the path to its `dist/vela/core` directory (must be in an ESM package). Preserve exact fixture and settings. Do not claim hosted speedup until measured.
+Run repository checks before committing. Native core benchmark can be repeated with `node development/benchmarks/a7-native.mjs` after `npm test`. To compare an old compiled build, pass the path to its `dist/typescript/core` directory (must be in an ESM package). Preserve exact fixture and settings. Do not claim hosted speedup until measured.
 
 ## Release gates
 

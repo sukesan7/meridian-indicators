@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
-import { registerLevels } from '../vela/register-levels';
+import { registerLevels } from '../register-levels';
 
 export const OPTIONS_LEVELS = 'meridian.options-levels-preview';
 

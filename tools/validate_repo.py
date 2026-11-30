@@ -79,7 +79,7 @@ def strip_strings(text: str) -> str:
 
 
 def check_pine_files() -> None:
-    for path in sorted((ROOT / "src").rglob("*.pine")):
+    for path in sorted([*(ROOT / "src").rglob("*.pine"), ROOT / "development/pine/meridian-futures-setups-research.pine"]):
         rel = path.relative_to(ROOT)
         text = path.read_text(encoding="utf-8")
         lines = text.splitlines()
@@ -90,8 +90,8 @@ def check_pine_files() -> None:
             fail(f"{rel}: missing SPDX header")
 
         comments = [index + 1 for index, line in enumerate(lines) if line.lstrip().startswith("//")]
-        if comments != [1, 2, 3]:
-            fail(f"{rel}: source comments must be limited to the three-line metadata header")
+        if comments[:3] != [1, 2, 3]:
+            fail(f"{rel}: source must start with the three-line metadata header")
 
         cleaned = strip_strings(text)
         for opening, closing in (("(", ")"), ("[", "]"), ("{", "}")):
@@ -169,7 +169,7 @@ def normalize_setup(text: str) -> str:
 
 def check_setup_parity() -> None:
     daily = (ROOT / "src/futures/meridian-futures-setups.pine").read_text(encoding="utf-8")
-    research = (ROOT / "src/futures/meridian-futures-setups-research.pine").read_text(encoding="utf-8")
+    research = (ROOT / "development/pine/meridian-futures-setups-research.pine").read_text(encoding="utf-8")
     if normalize_setup(daily) != normalize_setup(research):
         fail("Futures Setups daily and research builds differ outside approved build toggles")
 

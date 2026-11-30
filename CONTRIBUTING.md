@@ -10,7 +10,7 @@ Thank you for improving the project. Contributions should keep each indicator fo
 4. Keep the change limited to one problem or feature.
 5. Run `python tools/validate_repo.py`.
 6. For Pine changes, compile in TradingView and test the affected path with Bar Replay.
-7. For TypeScript changes, run `npm ci`, `npm test` and `npm run typecheck` from the root, then run `python tools/validate_native.py` and `npm run build:playground`. Validate browser behavior using the [development playground](./docs/vela-development.md).
+7. For TypeScript changes, run `npm ci`, `npm test` and `npm run typecheck` from the root, then run `python tools/validate_native.py` and `npm run build:playground`. Validate browser behavior using the [development playground](./docs/development/vela-development.md).
 
 ## Bug reports
 

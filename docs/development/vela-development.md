@@ -2,7 +2,7 @@
 
 The Phase 1 Futures Levels playground uses extended-hours synthetic fixtures and supports anchor, prior-day basis, Fibonacci and confluence settings. See [Futures Levels native guide](./futures-levels-vela.md).
 
-[Documentation index](./README.md) · [Vela integration](./vela.md)
+[Documentation index](../README.md) · [Vela integration](../vela.md)
 
 This is a development-only host for native Meridian indicators. It does not connect to a broker, data vendor or hosted Vela Charts account. Fixtures are synthetic and are not tradable or historical market prices.
 
@@ -37,6 +37,6 @@ Diagnostics display pure calculation outputs, not independent renderer assertion
 
 ## Shared data contracts
 
-`src/vela/core/market-data.ts` defines millisecond bar timestamps, chronological OHLCV validation, nominal New York regular hours, nominal index-futures trading-date identity and data audit utilities. `fixtures.ts` defines deterministic scenarios. Session levels use the shared clock and OHLC validation. The futures trading-date helper is not an exchange calendar: holidays and special closes still require an authoritative calendar. Missing volume is not equivalent to zero reported volume. Missing complete sessions cannot be detected by inspecting observed bars alone.
+`src/typescript/core/market-data.ts` defines millisecond bar timestamps, chronological OHLCV validation, nominal New York regular hours, nominal index-futures trading-date identity and data audit utilities. `fixtures.ts` defines deterministic scenarios. Session levels use the shared clock and OHLC validation. The futures trading-date helper is not an exchange calendar: holidays and special closes still require an authoritative calendar. Missing volume is not equivalent to zero reported volume. Missing complete sessions cannot be detected by inspecting observed bars alone.
 
 Options Levels remains unchanged; Futures Levels now uses its dedicated engine. Real market data, automated timeframe inference in arbitrary SDK hosts, native render assertions, full session/calendar coverage, and incremental live calculation remain development tasks. No API keys or proprietary feeds should enter the repository.

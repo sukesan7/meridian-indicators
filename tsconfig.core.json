@@ -9,6 +9,6 @@
     "skipLibCheck": true
   },
   "include": [
-    "src/vela/core/**/*.ts"
+    "src/typescript/core/**/*.ts"
   ]
 }

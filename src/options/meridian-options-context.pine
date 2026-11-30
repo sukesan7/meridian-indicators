@@ -89,11 +89,13 @@ bool showConfidenceLine = input.bool(true, "Show Context Confidence", group = GR
 bool showRvol = input.bool(true, "Show RVOL columns", group = GROUP_VISUALS)
 bool showRsiMomentum = input.bool(false, "Show RSI momentum score", group = GROUP_VISUALS)
 bool showHtfComposite = input.bool(false, "Show HTF composite", group = GROUP_VISUALS)
-bool showRegimeBackground = input.bool(true, "Subtle regime background", group = GROUP_VISUALS)
+bool showRegimeBackground = input.bool(false, "Subtle regime background", group = GROUP_VISUALS)
 int regimeBackgroundTransparency = input.int(96, "Regime background transparency", minval = 85, maxval = 100, group = GROUP_VISUALS)
 
 bool showDashboard = input.bool(true, "Show dashboard", group = GROUP_DASHBOARD)
-string dashboardMode = input.string("Detailed", "Dashboard mode", options = ["Detailed", "Compact"], group = GROUP_DASHBOARD)
+string dashboardMode = input.string("Compact", "Dashboard mode", options = ["Detailed", "Compact"], group = GROUP_DASHBOARD)
+bool a8Scores = input.bool(false, "Show numerical HUD scores", group = GROUP_DASHBOARD)
+bool a8Thresholds = input.bool(false, "Show direction thresholds", group = GROUP_VISUALS)
 string dashboardSizeInput = input.string("Small", "Dashboard text size", options = ["Tiny", "Small", "Normal"], group = GROUP_DASHBOARD)
 
 bool enableAlerts = input.bool(true, "Enable alert conditions", group = GROUP_ALERTS)
@@ -101,17 +103,17 @@ float highConfidenceDirectionThreshold = input.float(55.0, "High-confidence dire
 float highConfidenceThreshold = input.float(60.0, "High-confidence confidence threshold", minval = 20.0, maxval = 100.0, step = 5.0, group = GROUP_ALERTS)
 int contextFailureWindow = input.int(12, "Strong-regime failure window (bars)", minval = 2, maxval = 50, group = GROUP_ALERTS)
 
-color brandColor = input.color(#8B5CF6, "Brand / header", group = GROUP_COLORS)
-color bullishColor = input.color(#2DD4BF, "Bullish / support", group = GROUP_COLORS)
-color bearishColor = input.color(#F87171, "Bearish / resistance", group = GROUP_COLORS)
-color informationColor = input.color(#38BDF8, "Information", group = GROUP_COLORS)
-color neutralColor = input.color(#94A3B8, "Neutral", group = GROUP_COLORS)
-color pendingColor = input.color(#A1A1AA, "Pending / developing", group = GROUP_COLORS)
-color warningColor = input.color(#FBBF24, "Warning", group = GROUP_COLORS)
-color secondaryColor = input.color(#C4B5FD, "Secondary / confidence", group = GROUP_COLORS)
-color panelColor = input.color(#090E17, "Dashboard background", group = GROUP_COLORS)
-color borderColor = input.color(#334155, "Dashboard border", group = GROUP_COLORS)
-color textColor = input.color(#F8FAFC, "Dashboard text", group = GROUP_COLORS)
+color brandColor = input.color(#9365DF, "Brand / header", group = GROUP_COLORS)
+color bullishColor = input.color(#BBA0FF, "Bullish / support", group = GROUP_COLORS)
+color bearishColor = input.color(#DA87B4, "Bearish / resistance", group = GROUP_COLORS)
+color informationColor = input.color(#ADA4E9, "Information", group = GROUP_COLORS)
+color neutralColor = input.color(#B1AFBD, "Neutral", group = GROUP_COLORS)
+color pendingColor = input.color(#A6A2B0, "Pending / developing", group = GROUP_COLORS)
+color warningColor = input.color(#E0B97B, "Warning", group = GROUP_COLORS)
+color secondaryColor = input.color(#D5C5FA, "Secondary / confidence", group = GROUP_COLORS)
+color panelColor = input.color(#13111B, "Dashboard background", group = GROUP_COLORS)
+color borderColor = input.color(#40354F, "Dashboard border", group = GROUP_COLORS)
+color textColor = input.color(#F5F1FB, "Dashboard text", group = GROUP_COLORS)
 
 bool showResearchValues = input.bool(false, "Show research values in Data Window", group = GROUP_RESEARCH)
 bool showLegacyComparison = input.bool(false, "Show v0.1 binary-score comparison", group = GROUP_RESEARCH)
@@ -681,25 +683,21 @@ int legacyParticipationVote = na(barRvol) or barRvol < highRvolThreshold ? 0 : c
 int legacyScore = legacyVwapVote + legacyRsiVote + legacyEmaVote + legacyOrVote + legacyParticipationVote
 
 float scaledRvol = na(barRvol) ? na : math.min(barRvol / rvolDisplayCap, 1.0) * 100.0
-color rvolColumnColor = na(participationScore) ? color.new(neutralColor, 88) : participationScore >= 0.0 ? color.new(bullishColor, 82) : color.new(bearishColor, 82)
+color rvolColumnColor = na(participationScore) ? color.new(neutralColor, 52) : participationScore >= 0.0 ? color.new(bullishColor, 43) : color.new(bearishColor, 43)
 plot(aChartSupported ? (showRvol ? scaledRvol : na) : na, "RVOL normalized", color = rvolColumnColor, style = plot.style_columns, linewidth = 1, histbase = 0)
-zeroPlot = plot(aChartSupported ? (0.0) : na, "Context Fill Baseline", color = color.new(neutralColor, 100), linewidth = 1)
-contextPlot = plot(aChartSupported ? (showContextLine ? contextDirection : na) : na, "Context Direction", color = regimeColor, linewidth = 3)
-fill(contextPlot, zeroPlot, color = aChartSupported and showContextLine ? color.new(regimeColor, 91) : na, title = "Context fill")
-plot(aChartSupported ? (showConfidenceLine ? contextConfidence : na) : na, "Confidence Line", color = color.new(secondaryColor, 15), linewidth = 1)
+contextPlot = plot(aChartSupported ? (showContextLine ? contextDirection : na) : na, "Context Direction", color = color.new(regimeColor, 18), linewidth = 1)
+plot(aChartSupported ? (showConfidenceLine ? contextConfidence : na) : na, "Confidence Line", color = color.new(secondaryColor, 48), linewidth = 1)
 plot(aChartSupported ? (showRsiMomentum ? rsiMomentumScore : na) : na, "RSI Momentum", color = color.new(brandColor, 25), linewidth = 1)
 plot(aChartSupported ? (showHtfComposite ? htfScore : na) : na, "HTF Composite", color = color.new(#FBBF24, 20), linewidth = 2)
 plot(aChartSupported ? (showLegacyComparison ? legacyScore * 20.0 : na) : na, "Legacy v0.1 Score x20", color = color.new(warningColor, 30), linewidth = 1)
 
-hline(100.0, "Maximum", color = color.new(neutralColor, 100))
-hline(75.0, "+75 Strong Bull", color = color.new(bullishColor, 70), linestyle = hline.style_dotted)
-hline(45.0, "+45 Bull", color = color.new(bullishColor, 78), linestyle = hline.style_dotted)
-hline(20.0, "+20 Bull Lean", color = color.new(bullishColor, 88), linestyle = hline.style_dotted)
-hline(0.0, "Balanced", color = color.new(neutralColor, 55), linestyle = hline.style_dashed)
-hline(-20.0, "-20 Bear Lean", color = color.new(bearishColor, 88), linestyle = hline.style_dotted)
-hline(-45.0, "-45 Bear", color = color.new(bearishColor, 78), linestyle = hline.style_dotted)
-hline(-75.0, "-75 Strong Bear", color = color.new(bearishColor, 70), linestyle = hline.style_dotted)
-hline(-100.0, "Minimum", color = color.new(neutralColor, 100))
+plot(aChartSupported ? 0.0 : na, "Balanced", color = color.new(neutralColor, 55), linewidth = 1)
+plot(aChartSupported and a8Thresholds ? 75.0 : na, "+75 Strong Bull", color = color.new(bullishColor, 75), linewidth = 1)
+plot(aChartSupported and a8Thresholds ? 45.0 : na, "+45 Bull", color = color.new(bullishColor, 80), linewidth = 1)
+plot(aChartSupported and a8Thresholds ? 20.0 : na, "+20 Bull Lean", color = color.new(bullishColor, 85), linewidth = 1)
+plot(aChartSupported and a8Thresholds ? -20.0 : na, "-20 Bear Lean", color = color.new(bearishColor, 85), linewidth = 1)
+plot(aChartSupported and a8Thresholds ? -45.0 : na, "-45 Bear", color = color.new(bearishColor, 80), linewidth = 1)
+plot(aChartSupported and a8Thresholds ? -75.0 : na, "-75 Strong Bear", color = color.new(bearishColor, 75), linewidth = 1)
 
 bgcolor(aChartSupported and showRegimeBackground ? color.new(regimeColor, regimeBackgroundTransparency) : na, title = "Context regime background")
 
@@ -742,74 +740,29 @@ plot(aChartSupported ? (htf1wQuality) : na, "1W Trend Quality", display = showRe
 plot(aChartSupported ? (zonePreference) : na, "Zone Preference", display = showResearchValues ? display.data_window : display.none)
 plot(aChartSupported ? (legacyScore) : na, "Legacy Context Score", display = showResearchValues ? display.data_window : display.none)
 
-var table contextTable = table.new(
-     position.top_right,
-     3,
-     10,
-     bgcolor = color.new(panelColor, 10),
-     frame_color = color.new(borderColor, 35),
-     frame_width = 1,
-     border_color = color.new(borderColor, 72),
-     border_width = 1)
-
+var table contextTable = table.new(position.top_right, 2, dashboardMode == "Detailed" ? 8 : 5, bgcolor=color.new(panelColor,100), frame_color=color.new(borderColor,35),frame_width=1)
 if barstate.isfirst
-    table.merge_cells(contextTable, 0, 0, 2, 0)
-
-if barstate.islast
-    color invisible = color.new(panelColor, 100)
-    color rowBackground = showDashboard ? color.new(panelColor, 12) : invisible
-    color alternateBackground = showDashboard ? color.new(panelColor, 5) : invisible
-    color headerBackground = showDashboard ? color.new(brandColor, 18) : invisible
-    color hiddenText = color.new(textColor, 100)
-    if showDashboard and not aChartSupported
-        for row = 1 to 9
-            for col = 0 to 2
-                table.cell(contextTable, col, row, "", bgcolor = invisible, text_color = hiddenText)
-        f_tableCell(contextTable, 0, 0, "Meridian -- Options Context", textColor, headerBackground, "Left")
-        f_tableCell(contextTable, 0, 9, "Data", neutralColor, rowBackground, "Left")
-        f_tableCell(contextTable, 2, 9, "USE 1–59M", warningColor, rowBackground, "Right")
-    else if showDashboard
-        f_tableCell(contextTable, 0, 0, "Meridian -- Options Context", textColor, headerBackground, "Left")
-        f_tableCell(contextTable, 0, 1, "Direction", neutralColor, rowBackground, "Left")
-        f_tableCell(contextTable, 1, 1, f_scoreText(contextDirection), f_scoreColor(contextDirection), rowBackground, "Right")
-        f_tableCell(contextTable, 2, 1, regimeText, regimeColor, rowBackground, "Right")
-        f_tableCell(contextTable, 0, 2, "Confidence", neutralColor, alternateBackground, "Left")
-        f_tableCell(contextTable, 1, 2, na(contextConfidence) ? "n/a" : str.tostring(math.round(contextConfidence)), secondaryColor, alternateBackground, "Right")
-        f_tableCell(contextTable, 2, 2, f_confidenceText(contextConfidence), secondaryColor, alternateBackground, "Right")
-        f_tableCell(contextTable, 0, 3, "Levels Bias", neutralColor, rowBackground, "Left")
-        f_tableCell(contextTable, 1, 3, "", neutralColor, rowBackground, "Right")
-        f_tableCell(contextTable, 2, 3, levelsBiasText, zonePreference > 0.0 ? bullishColor : zonePreference < 0.0 ? bearishColor : neutralColor, rowBackground, "Right")
-        f_tableCell(contextTable, 0, 4, "HTF", neutralColor, alternateBackground, "Left")
-        f_tableCell(contextTable, 1, 4, f_scoreText(htfScore), f_scoreColor(htfScore), alternateBackground, "Right")
-        f_tableCell(contextTable, 2, 4, aHtfStatus, f_scoreColor(htfScore), alternateBackground, "Right")
-        if dashboardMode == "Detailed"
-            f_tableCell(contextTable, 0, 5, "Trend", neutralColor, rowBackground, "Left")
-            f_tableCell(contextTable, 1, 5, f_scoreText(trendScore), f_scoreColor(trendScore), rowBackground, "Right")
-            f_tableCell(contextTable, 2, 5, f_componentText(trendScore), f_scoreColor(trendScore), rowBackground, "Right")
-            f_tableCell(contextTable, 0, 6, "Structure", neutralColor, alternateBackground, "Left")
-            f_tableCell(contextTable, 1, 6, f_scoreText(structureScore), f_scoreColor(structureScore), alternateBackground, "Right")
-            f_tableCell(contextTable, 2, 6, f_componentText(structureScore), f_scoreColor(structureScore), alternateBackground, "Right")
-            f_tableCell(contextTable, 0, 7, "Participation", neutralColor, rowBackground, "Left")
-            f_tableCell(contextTable, 1, 7, f_ratioText(barRvol), informationColor, rowBackground, "Right")
-            f_tableCell(contextTable, 2, 7, f_componentText(participationScore), f_scoreColor(participationScore), rowBackground, "Right")
-            f_tableCell(contextTable, 0, 8, "Volatility", neutralColor, alternateBackground, "Left")
-            f_tableCell(contextTable, 1, 8, na(volatilityScore) ? "n/a" : str.tostring(math.round(volatilityScore)), warningColor, alternateBackground, "Right")
-            f_tableCell(contextTable, 2, 8, f_volatilityText(volatilityScore), volatilityScore >= 60.0 ? warningColor : neutralColor, alternateBackground, "Right")
-            f_tableCell(contextTable, 0, 9, "Data", neutralColor, rowBackground, "Left")
-            f_tableCell(contextTable, 1, 9, inRth ? "RTH" : "OUTSIDE", inRth ? bullishColor : neutralColor, rowBackground, "Right")
-            f_tableCell(contextTable, 2, 9, dataState, staleData ? warningColor : dataState == "LIVE" ? informationColor : neutralColor, rowBackground, "Right")
-        else
-            for row = 5 to 8
-                f_tableCell(contextTable, 0, row, "", hiddenText, invisible, "Left")
-                f_tableCell(contextTable, 1, row, "", hiddenText, invisible, "Right")
-                f_tableCell(contextTable, 2, row, "", hiddenText, invisible, "Right")
-            f_tableCell(contextTable, 0, 9, "Data", neutralColor, rowBackground, "Left")
-            f_tableCell(contextTable, 1, 9, inRth ? "RTH" : "OUTSIDE", inRth ? bullishColor : neutralColor, rowBackground, "Right")
-            f_tableCell(contextTable, 2, 9, dataState, staleData ? warningColor : dataState == "LIVE" ? informationColor : neutralColor, rowBackground, "Right")
-    else
-        for row = 0 to 9
-            for col = 0 to 2
-                table.cell(contextTable, col, row, "", bgcolor = invisible, text_color = hiddenText)
+    table.merge_cells(contextTable,0,0,1,0)
+if barstate.islast and showDashboard
+    color bg = color.new(panelColor,8)
+    f_tableCell(contextTable,0,0,"Options Context",textColor,color.new(brandColor,25),"Left")
+    f_tableCell(contextTable,0,1,"Direction",neutralColor,bg,"Left")
+    f_tableCell(contextTable,1,1,not aChartSupported ? "USE 1–59m" : na(contextDirection) ? "n/a" : regimeText + (a8Scores ? " · " + f_scoreText(contextDirection) : ""),regimeColor,bg,"Right")
+    f_tableCell(contextTable,0,2,"Confidence",neutralColor,bg,"Left")
+    f_tableCell(contextTable,1,2,not aChartSupported or na(contextConfidence) ? "n/a" : f_confidenceText(contextConfidence) + (a8Scores ? " · " + str.tostring(math.round(contextConfidence)) : ""),secondaryColor,bg,"Right")
+    f_tableCell(contextTable,0,3,"Participation",neutralColor,bg,"Left")
+    f_tableCell(contextTable,1,3,not aChartSupported or na(barRvol) ? "n/a" : f_ratioText(barRvol),informationColor,bg,"Right")
+    f_tableCell(contextTable,0,4,"Volatility",neutralColor,bg,"Left")
+    f_tableCell(contextTable,1,4,not aChartSupported or na(volatilityScore) ? "n/a" : f_volatilityText(volatilityScore) + (a8Scores ? " · " + str.tostring(math.round(volatilityScore)) : ""),volatilityScore >= 60.0 ? warningColor : neutralColor,bg,"Right")
+    if dashboardMode == "Detailed"
+        f_tableCell(contextTable,0,5,"Higher TF",neutralColor,bg,"Left")
+        f_tableCell(contextTable,1,5,aChartSupported ? aHtfStatus : "n/a",f_scoreColor(htfScore),bg,"Right")
+        f_tableCell(contextTable,0,6,"Trend",neutralColor,bg,"Left")
+        f_tableCell(contextTable,1,6,aChartSupported ? f_componentText(trendScore) : "n/a",f_scoreColor(trendScore),bg,"Right")
+        f_tableCell(contextTable,0,7,"Structure",neutralColor,bg,"Left")
+        f_tableCell(contextTable,1,7,aChartSupported ? f_componentText(structureScore) : "n/a",f_scoreColor(structureScore),bg,"Right")
+if barstate.islast and not showDashboard
+    table.set_frame_color(contextTable,color.new(borderColor,100))
 
 bool confirmedBar = aChartSupported and barstate.isconfirmed
 bool enteredStrongBull = enableAlerts and confirmedBar and aHtfMembershipStable and regimeState == REGIME_STRONG_BULL and regimeState[1] != REGIME_STRONG_BULL
@@ -829,11 +782,11 @@ if enteredStrongBear
 bool bullContextFailure = enableAlerts and confirmedBar and aHtfMembershipStable and not na(lastStrongBullBar) and bar_index - lastStrongBullBar <= contextFailureWindow and contextDirection < 20.0 and contextDirection[1] >= 20.0
 bool bearContextFailure = enableAlerts and confirmedBar and aHtfMembershipStable and not na(lastStrongBearBar) and bar_index - lastStrongBearBar <= contextFailureWindow and contextDirection > -20.0 and contextDirection[1] <= -20.0
 
-alertcondition(aChartSupported and enteredStrongBull, "Strong Bull Context", "{{ticker}} entered Strong Bull context. Context: {{plot(\"Context Score\")}}.")
-alertcondition(aChartSupported and enteredStrongBear, "Strong Bear Context", "{{ticker}} entered Strong Bear context. Context: {{plot(\"Context Score\")}}.")
-alertcondition(aChartSupported and enteredBullish, "Bullish Context Transition", "{{ticker}} transitioned into bullish context. Context: {{plot(\"Context Score\")}}.")
-alertcondition(aChartSupported and enteredBearish, "Bearish Context Transition", "{{ticker}} transitioned into bearish context. Context: {{plot(\"Context Score\")}}.")
-alertcondition(aChartSupported and highConfidenceDirectional, "High-Confidence Directional Context", "{{ticker}} reached a high-confidence directional context. Context: {{plot(\"Context Score\")}} | Confidence: {{plot(\"Context Confidence\")}}.")
-alertcondition(aChartSupported and alignedParticipationSurge, "Aligned RVOL Surge", "{{ticker}} printed a high-RVOL bar aligned with Context Direction. RVOL: {{plot(\"Bar RVOL\")}}.")
+alertcondition(aChartSupported and enteredStrongBull, "Strong Bull Context", "Options Context: confirmed strong bullish transition.")
+alertcondition(aChartSupported and enteredStrongBear, "Strong Bear Context", "Options Context: confirmed strong bearish transition.")
+alertcondition(aChartSupported and enteredBullish, "Bullish Context Transition", "Options Context: confirmed bullish transition.")
+alertcondition(aChartSupported and enteredBearish, "Bearish Context Transition", "Options Context: confirmed bearish transition.")
+alertcondition(aChartSupported and highConfidenceDirectional, "High-Confidence Directional Context", "Options Context: confirmed high-confidence directional context.")
+alertcondition(aChartSupported and alignedParticipationSurge, "Aligned RVOL Surge", "Options Context: confirmed aligned relative-volume surge.")
 alertcondition(aChartSupported and bullContextFailure, "Bull Context Failure", "{{ticker}} lost a recent Strong Bull context within the configured failure window.")
 alertcondition(aChartSupported and bearContextFailure, "Bear Context Failure", "{{ticker}} lost a recent Strong Bear context within the configured failure window.")

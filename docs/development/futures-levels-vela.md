@@ -1,6 +1,6 @@
 # Futures Levels — native Vela preview
 
-[Indicator guide](./indicators/futures-levels.md) · [Development playground](./vela-development.md)
+[Indicator guide](../indicators/futures-levels.md) · [Development playground](./vela-development.md)
 
 The Phase 1 preview expands Futures Levels into a dedicated TypeScript implementation. The native preview predates the Pine A1 analytical modernization; native parity with the new Pine preview has not yet been implemented. The native ID remains `meridian.futures-levels-preview`.
 

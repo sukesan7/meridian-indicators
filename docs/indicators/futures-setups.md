@@ -1,9 +1,9 @@
 # Meridian — Futures Setups
 
-[← Indicator documentation](../README.md) · [Daily source](../../src/futures/meridian-futures-setups.pine) · [Research source](../../src/futures/meridian-futures-setups-research.pine)
+[← Indicator documentation](../README.md) · [Daily source](../../src/futures/meridian-futures-setups.pine) · [Research source](../../development/pine/meridian-futures-setups-research.pine)
 
 **Version:** 0.4.0-beta<br>
-**Status:** Beta<br>
+**Status:** Experimental<br>
 **Primary markets:** NQ, MNQ, ES and MES
 
 <p align="center"><img src="../../assets/screenshots/futures-setups.png" alt="Meridian Futures Setups" width="100%"></p>
@@ -23,7 +23,7 @@ It does not place broker orders and its score is not a probability.
 
 Daily/research parity is statically validated by the repository tooling.
 
-## v0.4 revamp
+## Design and calculations
 
 The beta engine keeps the existing qualification model and incorporates the useful architectural ideas extracted from the legacy liquidity/MSS/IFVG/Unicorn scripts without copying their weaker bias or fixed-point logic:
 
@@ -115,6 +115,12 @@ Minimum score: 80
 Minimum categories: 4
 Entry mode: Rejection close
 ```
+
+## Display and experimental status
+
+Futures Setups is **experimental**. The normal view reports engine availability, market regime, data status and the count of selected setups in the evaluated history. A qualifying setup can draw an entry reference, modeled stop and targets; R is the modeled initial stop distance. The absence of a setup is not necessarily a rendering failure. Unqualified entry-trigger dots remain optional diagnostics, not trade signals.
+
+The [research build](../../development/pine/meridian-futures-setups-research.pine) uses the same qualification engine and thresholds, with rejection accounting, HTF status, evidence and modeled outcome statistics. Use it in development, not as a certified strategy. The research score buckets are descriptive and the modeled results do not establish live fills, slippage or profitability. Full live and nonzero outcome validation is still outstanding.
 
 ## Alerts
 

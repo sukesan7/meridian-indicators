@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: MPL-2.0
 import { Vela } from '@luxalgo/vela';
-import { FUTURES_LEVELS, OPTIONS_LEVELS, registerMeridianIndicators } from '../src/vela/register';
-import { fixtureBars, type FixtureScenario } from '../src/vela/core/fixtures';
-import { auditBars, isIntradayMinutes, type MarketKind } from '../src/vela/core/market-data';
-import { sessionLevels } from '../src/vela/core/session-levels';
-import { futuresLevels, type Anchor, type FibAnchor } from '../src/vela/core/futures-levels';
-import { futuresFixtureBars } from '../src/vela/core/futures-fixtures';
+import { FUTURES_LEVELS, OPTIONS_LEVELS, registerMeridianIndicators } from '../../src/typescript/register';
+import { fixtureBars, type FixtureScenario } from '../../src/typescript/core/fixtures';
+import { auditBars, isIntradayMinutes, type MarketKind } from '../../src/typescript/core/market-data';
+import { sessionLevels } from '../../src/typescript/core/session-levels';
+import { futuresLevels, type Anchor, type FibAnchor } from '../../src/typescript/core/futures-levels';
+import { futuresFixtureBars } from '../../src/typescript/core/futures-fixtures';
 import './style.css';
 
 function element<T extends HTMLElement>(id: string): T {

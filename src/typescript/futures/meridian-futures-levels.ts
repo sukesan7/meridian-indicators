@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 import { registerNativeIndicator, stableSeriesId, type NativeIndicator, type NativeIndicatorContext, type InputValue } from '@luxalgo/vela/plugin';
-import { futuresLevels, KEYS, LEVEL_META, type FuturesSettings, type Anchor, type FibAnchor } from '../vela/core/futures-levels';
+import { futuresLevels, KEYS, LEVEL_META, type FuturesSettings, type Anchor, type FibAnchor } from '../core/futures-levels';
 
 export const FUTURES_LEVELS = 'meridian.futures-levels-preview';
 /** Public ID is unchanged so existing playground and host registrations continue working. */

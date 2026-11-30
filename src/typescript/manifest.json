@@ -10,7 +10,7 @@
       "status": "partial-preview",
       "scope": "nominal futures sessions, OR/IB, anchored VWAP, chart-derived prior periods, Fibonacci, confluence and confirmed interaction calculations; partial native rendering",
       "indicator_id": "futures-levels",
-      "source": "src/futures/meridian-futures-levels.ts",
+      "source": "src/typescript/futures/meridian-futures-levels.ts",
       "validation": {
         "core_tests": "passed-local-fixture",
         "sdk_typecheck": "pending",
@@ -23,7 +23,7 @@
       "status": "partial-preview",
       "scope": "regular-session references; no reaction zones",
       "indicator_id": "options-levels",
-      "source": "src/options/meridian-options-levels.ts"
+      "source": "src/typescript/options/meridian-options-levels.ts"
     },
     {
       "status": "planned",

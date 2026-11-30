@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MPL-2.0
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { auditBars, isValidBar, newYorkClock, nominalFuturesTradingDate, isRegularSession } from '../../../dist/vela/core/market-data.js';
-import { fixtureBars } from '../../../dist/vela/core/fixtures.js';
-import { sessionLevels } from '../../../dist/vela/core/session-levels.js';
+import { auditBars, isValidBar, newYorkClock, nominalFuturesTradingDate, isRegularSession } from '../../../dist/typescript/core/market-data.js';
+import { fixtureBars } from '../../../dist/typescript/core/fixtures.js';
+import { sessionLevels } from '../../../dist/typescript/core/session-levels.js';
 const t = s => Date.parse(s);
 test('nominal CME session uses evening trading date and maintenance gap', () => {
   assert.equal(nominalFuturesTradingDate(t('2026-11-22T23:00Z')), '2026-11-23');

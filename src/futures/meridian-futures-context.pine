@@ -105,22 +105,23 @@ float plotCap = input.float(4.0, "Visual plot cap", minval = 1.5, maxval = 20.0,
      tooltip = "Caps extreme values visually without changing dashboard calculations or alerts.")
 bool showPlotValues = input.bool(false, "Show plot values on scale/status", group = G_PLOTS)
 
-color accentColor = input.color(#8B5CF6, "Brand / header", group = G_THEME)
-color secondaryColor = input.color(#C4B5FD, "Secondary", group = G_THEME)
-color participationColor = input.color(#2DD4BF, "Participation", group = G_THEME)
-color volatilityColor = input.color(#FBBF24, "Volatility / warning", group = G_THEME)
-color bullishColor = input.color(#2DD4BF, "Bullish", group = G_THEME)
-color bearishColor = input.color(#F87171, "Bearish", group = G_THEME)
-color informationColor = input.color(#38BDF8, "Information", group = G_THEME)
-color pendingColor = input.color(#A1A1AA, "Pending / developing", group = G_THEME)
-color warningColor = input.color(#FBBF24, "Transition / warning", group = G_THEME)
-color neutralColor = input.color(#94A3B8, "Neutral", group = G_THEME)
-color panelColor = input.color(#090E17, "Dashboard background", group = G_THEME)
-color borderColor = input.color(#334155, "Dashboard border", group = G_THEME)
-color textColor = input.color(#F8FAFC, "Dashboard text", group = G_THEME)
+color accentColor = input.color(#8B73C9, "Brand / header", group = G_THEME)
+color secondaryColor = input.color(#C8BCE9, "Secondary", group = G_THEME)
+color participationColor = input.color(#B6A0E6, "Participation", group = G_THEME)
+color volatilityColor = input.color(#D8B477, "Volatility / warning", group = G_THEME)
+color bullishColor = input.color(#B6A0E6, "Bullish", group = G_THEME)
+color bearishColor = input.color(#C77DAA, "Bearish", group = G_THEME)
+color informationColor = input.color(#A5A6C7, "Information", group = G_THEME)
+color pendingColor = input.color(#9C9DAA, "Pending / developing", group = G_THEME)
+color warningColor = input.color(#D8B477, "Transition / warning", group = G_THEME)
+color neutralColor = input.color(#A3A6B4, "Neutral", group = G_THEME)
+color panelColor = input.color(#111119, "Dashboard background", group = G_THEME)
+color borderColor = input.color(#343240, "Dashboard border", group = G_THEME)
+color textColor = input.color(#ECEAF2, "Dashboard text", group = G_THEME)
 int cardTransparency = input.int(86, "Card transparency", minval = 70, maxval = 95, group = G_THEME)
 
 bool showDashboard = input.bool(true, "Show context dashboard", group = G_DASH)
+bool a8Details = input.bool(false, "Detailed dashboard", group = G_DASH)
 string dashboardTextSize = input.string("Small", "Dashboard text size", options = ["Tiny", "Small", "Normal"], group = G_DASH)
 bool enableDynamicAlerts = input.bool(false, "Enable dynamic JSON alert() calls", group = G_DASH,
      tooltip = "Create an alert using Any alert() function call. Events are emitted only on confirmed bars.")
@@ -237,7 +238,7 @@ int rthStartTimestamp = timestamp(sessionTimezone, localYear, localMonth, localD
 int rthEndTimestamp = aShortenedDay ? aEarlyTs : timestamp(sessionTimezone, localYear, localMonth, localDay, rthCloseHour, rthCloseMinute)
 const int MAX_RTH_SLOTS = 500
 bool a7NominalRth = sessionTimezone == "America/New_York" and rthOpenHour == 9 and rthOpenMinute == 30 and rthCloseHour == 16 and rthCloseMinute == 0
-int a7SlotCapacity = a7NominalRth and supportedTimeframe ? math.min(MAX_RTH_SLOTS, int(math.ceil(390.0 / timeframeMinutes))) : MAX_RTH_SLOTS
+int a7SlotCapacity = a7NominalRth and supportedTimeframe and timeframeMinutes > 1 ? math.min(MAX_RTH_SLOTS, int(math.ceil(390.0 / timeframeMinutes))) : MAX_RTH_SLOTS
 int expectedRthSlots = supportedTimeframe and rthEndTimestamp > rthStartTimestamp and (rthEndTimestamp - rthStartTimestamp) % timeframeMilliseconds == 0 ? int((rthEndTimestamp - rthStartTimestamp) / timeframeMilliseconds) : 0
 bool alignedSession = expectedRthSlots > 0 and expectedRthSlots <= a7SlotCapacity
 bool validOhlc = not na(open) and not na(high) and not na(low) and not na(close) and high >= math.max(open, close) and low <= math.min(open, close)
@@ -633,7 +634,7 @@ plot(adx, "ADX", color = na, display = display.data_window)
 var table dashboard = table.new(
      position.top_right,
      2,
-     8,
+     a8Details ? 8 : 6,
      bgcolor = color.new(panelColor, 10),
      frame_color = color.new(borderColor, 35),
      frame_width = 1,
@@ -652,28 +653,32 @@ if barstate.islast
     color mutedText = dashboardVisible ? neutralColor : color.new(neutralColor, 100)
     int freshnessThresholdMs = math.max(int(timeframe.in_seconds() * 3000.0), 15 * 60 * 1000)
     bool dataStale = timenow > time_close and timenow - time_close > freshnessThresholdMs
-    string dataState = dataStale ? "STALE / CLOSED" : barstate.isrealtime and not barstate.isconfirmed ? "LIVE" : "CONFIRMED"
-    color dataColor = dataStale ? warningColor : barstate.isrealtime ? informationColor : neutralColor
-    string participationCompact = participationState + (not na(barRvol) ? " · " + f_ratio_text(barRvol) : "")
+    string dataState = not supportedTimeframe ? "CHECK TIMEFRAME" : not alignedSession ? "CHECK SESSION" : inRTH and not sessionPriceValid ? "PARTIAL RTH" : dataStale ? "STALE / CLOSED" : barstate.isrealtime and not barstate.isconfirmed ? "LIVE" : "CONFIRMED"
+    color dataColor = not supportedTimeframe or not alignedSession or (inRTH and not sessionPriceValid) or dataStale ? warningColor : barstate.isrealtime ? informationColor : neutralColor
+    string participationCompact = participationState + (not na(barRvol) ? " · " + f_ratio_text(barRvol) : inRTH and validSlot and not baselineReady ? " (" + str.tostring(slotSamples) + "/" + str.tostring(minimumBaselineSamples) + ")" : "")
     string trendCompact = emaState + " · " + trendStrengthState
     string locationCompact = not inRTH ? "Inactive" : vwapState + " · " + rangeState
-    string regimeCompact = regimeCode == 9 ? regimeText : regimeText + " · " + str.tostring(regimeConfidence)
+    string regimeCompact = not a8Details or regimeCode == 9 ? regimeText : regimeText + " · " + str.tostring(regimeConfidence)
+    table.set_bgcolor(dashboard, rowBackground)
+    table.set_frame_color(dashboard, dashboardVisible ? color.new(borderColor, 35) : invisible)
+    table.set_border_color(dashboard, dashboardVisible ? color.new(borderColor, 72) : invisible)
 
-    table.cell(dashboard, 0, 0, "Meridian -- Futures Context", bgcolor = dashboardVisible ? color.new(accentColor, 18) : color.new(accentColor, 100), text_color = visibleText, text_size = f_text_size(dashboardTextSize), text_halign = text.align_left)
+    table.cell(dashboard, 0, 0, "Futures Context", bgcolor = dashboardVisible ? color.new(accentColor, 18) : color.new(accentColor, 100), text_color = visibleText, text_size = f_text_size(dashboardTextSize), text_halign = text.align_left)
     table.cell(dashboard, 0, 1, "Regime", bgcolor = rowBackground, text_color = mutedText, text_size = f_text_size(dashboardTextSize), text_halign = text.align_left)
     table.cell(dashboard, 1, 1, regimeCompact, bgcolor = rowBackground, text_color = dashboardVisible ? regimeColor : color.new(regimeColor, 100), text_size = f_text_size(dashboardTextSize), text_halign = text.align_right)
-    table.cell(dashboard, 0, 2, "Participation", bgcolor = alternateBackground, text_color = mutedText, text_size = f_text_size(dashboardTextSize), text_halign = text.align_left)
-    table.cell(dashboard, 1, 2, participationCompact, bgcolor = alternateBackground, text_color = dashboardVisible ? participationColor : color.new(participationColor, 100), text_size = f_text_size(dashboardTextSize), text_halign = text.align_right)
-    table.cell(dashboard, 0, 3, "Trend", bgcolor = rowBackground, text_color = mutedText, text_size = f_text_size(dashboardTextSize), text_halign = text.align_left)
-    table.cell(dashboard, 1, 3, trendCompact, bgcolor = rowBackground, text_color = dashboardVisible ? (str.contains(emaState, "Bull") ? bullishColor : str.contains(emaState, "Bear") ? bearishColor : neutralColor) : invisible, text_size = f_text_size(dashboardTextSize), text_halign = text.align_right)
+    table.cell(dashboard, 0, 2, "Trend", bgcolor = rowBackground, text_color = mutedText, text_size = f_text_size(dashboardTextSize), text_halign = text.align_left)
+    table.cell(dashboard, 1, 2, trendCompact, bgcolor = rowBackground, text_color = dashboardVisible ? (str.contains(emaState, "Bull") ? bullishColor : str.contains(emaState, "Bear") ? bearishColor : neutralColor) : invisible, text_size = f_text_size(dashboardTextSize), text_halign = text.align_right)
+    table.cell(dashboard, 0, 3, "Participation", bgcolor = alternateBackground, text_color = mutedText, text_size = f_text_size(dashboardTextSize), text_halign = text.align_left)
+    table.cell(dashboard, 1, 3, participationCompact, bgcolor = alternateBackground, text_color = dashboardVisible ? participationColor : color.new(participationColor, 100), text_size = f_text_size(dashboardTextSize), text_halign = text.align_right)
     table.cell(dashboard, 0, 4, "Volatility", bgcolor = alternateBackground, text_color = mutedText, text_size = f_text_size(dashboardTextSize), text_halign = text.align_left)
     table.cell(dashboard, 1, 4, volatilityState, bgcolor = alternateBackground, text_color = dashboardVisible ? (volatilityState == "Expanding" ? warningColor : neutralColor) : invisible, text_size = f_text_size(dashboardTextSize), text_halign = text.align_right)
-    table.cell(dashboard, 0, 5, "Intermarket", bgcolor = rowBackground, text_color = mutedText, text_size = f_text_size(dashboardTextSize), text_halign = text.align_left)
-    table.cell(dashboard, 1, 5, relativeState, bgcolor = rowBackground, text_color = dashboardVisible ? (str.contains(relativeState, "Leading") or relativeState == "Broad Risk-On" ? bullishColor : str.contains(relativeState, "Lagging") or relativeState == "Broad Risk-Off" ? bearishColor : informationColor) : invisible, text_size = f_text_size(dashboardTextSize), text_halign = text.align_right)
-    table.cell(dashboard, 0, 6, "Location", bgcolor = alternateBackground, text_color = mutedText, text_size = f_text_size(dashboardTextSize), text_halign = text.align_left)
-    table.cell(dashboard, 1, 6, locationCompact, bgcolor = alternateBackground, text_color = dashboardVisible ? informationColor : invisible, text_size = f_text_size(dashboardTextSize), text_halign = text.align_right)
-    table.cell(dashboard, 0, 7, "Data", bgcolor = rowBackground, text_color = mutedText, text_size = f_text_size(dashboardTextSize), text_halign = text.align_left)
-    table.cell(dashboard, 1, 7, dataState, bgcolor = rowBackground, text_color = dashboardVisible ? dataColor : invisible, text_size = f_text_size(dashboardTextSize), text_halign = text.align_right)
+    table.cell(dashboard, 0, 5, "Data", bgcolor = rowBackground, text_color = mutedText, text_size = f_text_size(dashboardTextSize), text_halign = text.align_left)
+    table.cell(dashboard, 1, 5, dataState, bgcolor = rowBackground, text_color = dashboardVisible ? dataColor : invisible, text_size = f_text_size(dashboardTextSize), text_halign = text.align_right)
+    if a8Details
+        table.cell(dashboard, 0, 6, "Intermarket", bgcolor = rowBackground, text_color = mutedText, text_size = f_text_size(dashboardTextSize), text_halign = text.align_left)
+        table.cell(dashboard, 1, 6, relativeState, bgcolor = rowBackground, text_color = dashboardVisible ? (str.contains(relativeState, "Leading") or relativeState == "Broad Risk-On" ? bullishColor : str.contains(relativeState, "Lagging") or relativeState == "Broad Risk-Off" ? bearishColor : informationColor) : invisible, text_size = f_text_size(dashboardTextSize), text_halign = text.align_right)
+        table.cell(dashboard, 0, 7, "Location", bgcolor = alternateBackground, text_color = mutedText, text_size = f_text_size(dashboardTextSize), text_halign = text.align_left)
+        table.cell(dashboard, 1, 7, locationCompact, bgcolor = alternateBackground, text_color = dashboardVisible ? informationColor : invisible, text_size = f_text_size(dashboardTextSize), text_halign = text.align_right)
 
 bool regimeChanged = barstate.isconfirmed and inRTH and not na(trendQualityScore) and not na(realizedVolRatio) and not na(trendQualityScore[1]) and not na(realizedVolRatio[1]) and regimeCode != regimeCode[1]
 bool rvolSpike = barstate.isconfirmed and inRTH and not na(barRvol) and barRvol >= alertRvolThreshold and nz(barRvol[1], 0.0) < alertRvolThreshold

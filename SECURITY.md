@@ -2,7 +2,7 @@
 
 ## Supported code
 
-Security fixes target the source files listed in `manifest.json` and `src/vela/manifest.json`. Deprecated or locally modified copies are not supported.
+Security fixes target the source files listed in `manifest.json` and `src/typescript/manifest.json`. Deprecated or locally modified copies are not supported.
 
 ## Reporting a vulnerability
 

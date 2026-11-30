@@ -12,11 +12,11 @@ The indicators help traders identify important price levels, understand market c
 
 | Indicator | Description | Pine Script | TypeScript (Vela SDK) | Guide |
 |---|---|---|---|---|
-| **Futures Levels** | Session levels, VWAP and key price references. | [Source](./src/futures/meridian-futures-levels.pine) | [Preview](./src/futures/meridian-futures-levels.ts) | [Guide](./docs/indicators/futures-levels.md) |
+| **Futures Levels** | Session levels, VWAP and key price references. | [Source](./src/futures/meridian-futures-levels.pine) | [Preview](./src/typescript/futures/meridian-futures-levels.ts) | [Guide](./docs/indicators/futures-levels.md) |
 | **Futures Context** | Trend, participation and volatility. | [Source](./src/futures/meridian-futures-context.pine) | — | [Guide](./docs/indicators/futures-context.md) |
 | **Futures Profile** | Market profile, value area and auction structure. | [Source](./src/futures/meridian-futures-profile.pine) | — | [Guide](./docs/indicators/futures-profile.md) |
-| **Futures Setups** | Qualified trade hypotheses and risk levels. | [Source](./src/futures/meridian-futures-setups.pine) · [Research](./src/futures/meridian-futures-setups-research.pine) | — | [Guide](./docs/indicators/futures-setups.md) |
-| **Options Levels** | Support and resistance on the underlying asset. | [Source](./src/options/meridian-options-levels.pine) | [Preview](./src/options/meridian-options-levels.ts) | [Guide](./docs/indicators/options-levels.md) |
+| **Futures Setups** | Experimental qualified trade hypotheses and risk levels. | [Source](./src/futures/meridian-futures-setups.pine) | — | [Guide](./docs/indicators/futures-setups.md) |
+| **Options Levels** | Support and resistance on the underlying asset. | [Source](./src/options/meridian-options-levels.pine) | [Preview](./src/typescript/options/meridian-options-levels.ts) | [Guide](./docs/indicators/options-levels.md) |
 | **Options Context** | Directional context and momentum on the underlying asset. | [Source](./src/options/meridian-options-context.pine) | — | [Guide](./docs/indicators/options-context.md) |
 
 Options indicators are applied to the underlying stock or ETF (such as SPY), not the individual option contract.
@@ -51,7 +51,11 @@ Pine compatibility varies by indicator. Native TypeScript previews require a Vel
 
 </details>
 
+The experimental [Setups Research build](./development/pine/meridian-futures-setups-research.pine) is maintained for development and validation, not ordinary trading.
+
 ## Gallery
+
+Screenshots show earlier builds until the new visual edition is validated and captured.
 
 <table>
   <tr>

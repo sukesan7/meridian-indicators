@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { sessionLevels } from '../../../dist/vela/core/session-levels.js';
+import { sessionLevels } from '../../../dist/typescript/core/session-levels.js';
 const bar = (time, p = 100, volume = 10) => ({ time: Date.parse(time), open: p, high: p + 1, low: p - 1, close: p, volume });
 const day = (date, hour = 14) => Array.from({length: 78}, (_, i) => bar(new Date(Date.parse(`${date}T${hour}:30:00Z`) + i * 300000).toISOString(), 100 + i));
 test('OR and IB appear only once their windows have ended', () => {

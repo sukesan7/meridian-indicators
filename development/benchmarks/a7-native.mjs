@@ -3,8 +3,8 @@
 import { performance } from 'node:perf_hooks';
 import { pathToFileURL } from 'node:url';
 import { resolve } from 'node:path';
-import { futuresLevels } from '../../dist/vela/core/futures-levels.js';
-import { futuresFixtureBars } from '../../dist/vela/core/futures-fixtures.js';
+import { futuresLevels } from '../../dist/typescript/core/futures-levels.js';
+import { futuresFixtureBars } from '../../dist/typescript/core/futures-fixtures.js';
 const bars=futuresFixtureBars(1);
 const settings={minutes:1,states:false,clusters:false,anchor:'Week',fib:true,fibAnchor:'Previous Week'};
 function measure(fn){

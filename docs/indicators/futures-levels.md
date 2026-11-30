@@ -1,6 +1,6 @@
 # Meridian — Futures Levels
 
-[← Indicator documentation](../README.md) · [Pine source](../../src/futures/meridian-futures-levels.pine) · [TypeScript preview](../../src/futures/meridian-futures-levels.ts)
+[← Indicator documentation](../README.md) · [Pine source](../../src/futures/meridian-futures-levels.pine) · [TypeScript preview](../../src/typescript/futures/meridian-futures-levels.ts)
 
 **Version:** 0.3.0-preview<br>
 **Status:** Development preview<br>
@@ -8,15 +8,15 @@
 
 <p align="center"><img src="../../assets/screenshots/futures-levels.png" alt="Meridian Futures Levels" width="100%"></p>
 
-The feature descriptions and screenshots below refer to the Pine edition. See the [native Vela guide](../futures-levels-vela.md) for TypeScript features and limitations.
+The feature descriptions and screenshots below refer to the Pine edition. See the [native Vela guide](../development/futures-levels-vela.md) for TypeScript features and limitations.
 
 ## Purpose
 
 Futures Levels is the objective location layer for index futures. It tracks session structure, VWAP, prior-period references, projections, confluence and confirmed interaction with those references. It does not predict direction.
 
-## v0.2 revamp
+## Design and calculations
 
-- standardized Meridian palette, developing/confirmed/projected line semantics and the clean `Meridian -- Futures Levels` HUD;
+- standardized Meridian palette, developing/confirmed/projected line semantics and the clean `Futures Levels` HUD;
 - vertical time markers are off by default and cluster contributor text is hidden by default to reduce chart clutter;
 - OR/IB lines are dashed while developing and solid once confirmed;
 - preserved the v0.1.5 session-identity correction for RTH-only charts, futures maintenance gaps, weekends and holidays;
@@ -80,9 +80,24 @@ RTH: 09:30–16:00 ET
 VWAP anchor: RTH or Full Futures Session
 ```
 
-## Dashboard
+## Reading the chart and dashboard
 
-The fixed top-right HUD shows session, OR, IB, VWAP, last interaction state and data state. It intentionally omits version and configuration noise.
+The default view retains the important reference levels without an opaque Opening Range fill or prices appended to every tag. Compact abbreviations can be switched to descriptive labels and prices in settings. The HUD shows Opening Range and Initial Balance widths, the selected VWAP anchor and data status. Enable **Detailed dashboard** to see the active session and most recent interaction.
+
+| Reference | Meaning and use |
+|---|---|
+| ORH / ORL / ORM | High, low and midpoint of the configured opening range (15 minutes by default). Developing values are not final until the window closes. They mark initial price discovery. |
+| IBH / IBL / IBM | High, low and midpoint of the first 60 minutes by default. A move outside the IB may indicate expansion, but does not establish continuation by itself. |
+| ONH / ONL / ONM | Overnight range high, low and midpoint. The overnight session is defined by the configured futures schedule; the midpoint is optional. |
+| PDH / PDL | Confirmed previous-day high and low, from the selected exchange daily or custom RTH basis. |
+| PWH / PWL | Confirmed prior-week extremes. These are structural references rather than forecasts. |
+| Session Open / RTH Open | First valid price of the configured session. |
+| VWAP | Volume-weighted average of the chosen source (default HLC3) since the selected anchor. The distance from VWAP describes location relative to weighted traded prices. |
+| VWAP ±1σ / ±2σ / ±3σ | Dispersion bands, using weighted centered variance or equal-bar variance as selected. They are not guaranteed statistical coverage or automatic reversal zones. |
+| Fibonacci (optional) | Retracements and symmetric projections of the selected measured range, not independently observed order flow. |
+| Confluence clusters | Groups of nearby references; related references belong to common evidence families. Their score is heuristic, not a win probability. |
+
+Use data warnings to identify unsupported symbols, incomplete session data or stale quotes. Optional acceptance/rejection events describe confirmed interaction with a reference, not instructions to trade.
 
 ## Alerts
 
@@ -92,6 +107,6 @@ Confirmed alerts cover accepted-above, accepted-below, bullish rejection and bea
 
 The script is designed for futures. RTH references can be inspected on SPY, but futures-session/overnight semantics should not be treated as authoritative there; use Options Levels for SPY options workflows. Continuous-contract adjustments can change historical references, and coarse charts reduce OR/IB timing precision.
 
-## A1.1 performance pass
+## Performance and compatibility
 
 The A1 mathematical specification and preview version are unchanged. Trackers for input-disabled reference families and disabled interaction engines are bypassed for the entire execution; enabled trackers retain consecutive historical execution. Research sums run only when their input is enabled. Daily/weekly requests already use tuples and remain unchanged. The two VWAP moment accumulators remain unchanged. Time markers reuse calendar fields, cache the four timestamps for each local date, and update only the current date's contiguous marker-label suffix. Hidden confluence names are not concatenated. These optimizations do not establish PineTS live numerical correctness or guarantee a particular runtime improvement. See [performance testing](../pine-performance.md).

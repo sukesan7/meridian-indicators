@@ -31,7 +31,7 @@ bool   indicatorEnabled = input.bool(true, "Enable indicator", group = G_GENERAL
 string sessionTimezone  = input.string("America/New_York", "Session time zone", group = G_GENERAL,
      tooltip = "Use an IANA time zone. America/New_York is recommended for CME index-futures session definitions.")
 int    rightExtension   = input.int(18, "Right-side line extension (bars)", minval = 2, maxval = 300, group = G_GENERAL)
-bool   showPriceInTags  = input.bool(true, "Show prices in horizontal labels", group = G_GENERAL)
+bool   showPriceInTags  = input.bool(false, "Show prices in horizontal labels", group = G_GENERAL)
 bool   showLiveLevelTags = input.bool(true, "Show horizontal line labels", group = G_GENERAL)
 string horizontalLabelMode = input.string("Compact", "Horizontal-label wording", options = ["Compact", "Descriptive"], group = G_GENERAL)
 bool   showPriceScaleValues = input.bool(false, "Show plotted values on price scale", group = G_GENERAL,
@@ -56,7 +56,7 @@ bool showOR             = input.bool(true, "Show Opening Range", group = G_OR)
 string openingRangeDuration = input.string("15 Minutes", "Opening Range duration", options = ["1 Minute", "5 Minutes", "15 Minutes", "30 Minutes"], group = G_OR)
 bool showORDeveloping   = input.bool(true, "Show while developing", group = G_OR)
 bool showORMid          = input.bool(true, "Show midpoint", group = G_OR)
-bool fillOR             = input.bool(true, "Fill range", group = G_OR)
+bool fillOR             = input.bool(false, "Fill range", group = G_OR)
 int  orLineWidth        = input.int(2, "Line width", minval = 1, maxval = 4, group = G_OR)
 
 bool showTimeMarkers     = input.bool(false, "Show vertical time markers", group = G_MARKERS)
@@ -66,7 +66,7 @@ string timeMarkerTextSize = input.string("Small", "Marker-label text size", opti
 float timeMarkerTopPaddingAtr = input.float(0.75, "Marker-label top padding (ATR)", minval = 0.0, maxval = 5.0, step = 0.05, group = G_MARKERS,
      tooltip = "Places marker text above the current New York calendar-day high. Increase if labels still overlap candles.")
 int  maxTimeMarkerEvents = input.int(48, "Maximum marker events", minval = 8, maxval = 160, group = G_MARKERS)
-color timeMarkerColor    = input.color(#8B5CF6, "Marker color", group = G_MARKERS)
+color timeMarkerColor    = input.color(#8B73C9, "Marker color", group = G_MARKERS)
 int  timeMarkerTransparency = input.int(82, "Marker transparency", minval = 65, maxval = 96, group = G_MARKERS)
 
 bool showIB             = input.bool(true, "Show Initial Balance", group = G_IB)
@@ -155,23 +155,24 @@ bool researchEnabled = input.bool(false, "Show counts in Data Window", group = G
 string researchReference = input.string("PDH", "Research reference", options = ["PDH", "PDL", "PWH", "PWL", "ORH", "ORL", "IBH", "IBL", "ONH", "ONL", "VWAP", "VWAP +1σ", "VWAP −1σ", "Fib Up 1", "Fib Down 1", "RTH Open", "Session Open"], group = G_RESEARCH)
 int researchLookback = input.int(500, "Lookback (chart bars)", minval = 20, maxval = 2000, group = G_RESEARCH)
 
-color accentColor       = input.color(#8B5CF6, "Brand / header", group = G_THEME)
-color secondaryColor    = input.color(#C4B5FD, "Secondary", group = G_THEME)
-color vwapColor         = input.color(#2DD4BF, "VWAP", group = G_THEME)
-color dayReferenceColor = input.color(#38BDF8, "Previous day", group = G_THEME)
-color weekReferenceColor = input.color(#8B5CF6, "Previous week", group = G_THEME)
-color overnightColor    = input.color(#94A3B8, "Overnight", group = G_THEME)
-color supportColor      = input.color(#2DD4BF, "Support / bullish", group = G_THEME)
-color resistanceColor   = input.color(#F87171, "Resistance / bearish", group = G_THEME)
-color neutralColor      = input.color(#94A3B8, "Neutral", group = G_THEME)
-color pendingColor      = input.color(#A1A1AA, "Pending / developing", group = G_THEME)
-color warningColor      = input.color(#FBBF24, "Warning", group = G_THEME)
-color informationColor  = input.color(#38BDF8, "Information", group = G_THEME)
-color panelColor        = input.color(#090E17, "HUD background", group = G_THEME)
-color borderColor       = input.color(#334155, "HUD border", group = G_THEME)
-color textColor         = input.color(#F8FAFC, "HUD text", group = G_THEME)
+color accentColor       = input.color(#8B73C9, "Brand / header", group = G_THEME)
+color secondaryColor    = input.color(#C8BCE9, "Secondary", group = G_THEME)
+color vwapColor         = input.color(#B6A0E6, "VWAP", group = G_THEME)
+color dayReferenceColor = input.color(#A5A6C7, "Previous day", group = G_THEME)
+color weekReferenceColor = input.color(#8B73C9, "Previous week", group = G_THEME)
+color overnightColor    = input.color(#A3A6B4, "Overnight", group = G_THEME)
+color supportColor      = input.color(#B6A0E6, "Support / bullish", group = G_THEME)
+color resistanceColor   = input.color(#C77DAA, "Resistance / bearish", group = G_THEME)
+color neutralColor      = input.color(#A3A6B4, "Neutral", group = G_THEME)
+color pendingColor      = input.color(#9C9DAA, "Pending / developing", group = G_THEME)
+color warningColor      = input.color(#D8B477, "Warning", group = G_THEME)
+color informationColor  = input.color(#A5A6C7, "Information", group = G_THEME)
+color panelColor        = input.color(#111119, "HUD background", group = G_THEME)
+color borderColor       = input.color(#343240, "HUD border", group = G_THEME)
+color textColor         = input.color(#ECEAF2, "HUD text", group = G_THEME)
 
 bool   showHUD           = input.bool(true, "Show compact HUD", group = G_HUD)
+bool a8Details = input.bool(false, "Detailed dashboard", group = G_HUD)
 string hudTextSize       = input.string("Small", "HUD text size", options = ["Tiny", "Small", "Normal"], group = G_HUD)
 bool   enableDynamicAlerts = input.bool(false, "Enable dynamic JSON alert() calls", group = G_HUD,
      tooltip = "Create an alert using: Any alert() function call. State events are confirmed at bar close.")
@@ -1517,7 +1518,7 @@ if barstate.islast
         label.delete(array.pop(clusterLabels))
 
 var table hud = table.new(
-     position.top_right, 2, 7,
+     position.top_right, 2, a8Details ? 7 : 5,
      bgcolor = color.new(panelColor, 10),
      frame_color = color.new(borderColor, 35), frame_width = 1,
      border_color = color.new(borderColor, 72), border_width = 1)
@@ -1546,20 +1547,24 @@ if barstate.islast
     color alternate = showHUD and indicatorEnabled ? color.new(panelColor, 4) : color.new(panelColor, 100)
     color visibleText = showHUD and indicatorEnabled ? textColor : color.new(textColor, 100)
     color mutedText = showHUD and indicatorEnabled ? neutralColor : color.new(neutralColor, 100)
+    table.set_bgcolor(hud, panel)
+    table.set_frame_color(hud, showHUD and indicatorEnabled ? color.new(borderColor, 35) : color.new(panelColor, 100))
+    table.set_border_color(hud, showHUD and indicatorEnabled ? color.new(borderColor, 72) : color.new(panelColor, 100))
 
-    table.cell(hud, 0, 0, "Meridian -- Futures Levels", bgcolor = showHUD and indicatorEnabled ? color.new(accentColor, 18) : color.new(accentColor, 100), text_color = visibleText, text_size = f_label_size(hudTextSize), text_halign = text.align_left)
-    table.cell(hud, 0, 1, "Session", bgcolor = panel, text_color = mutedText, text_size = f_label_size(hudTextSize), text_halign = text.align_left)
-    table.cell(hud, 1, 1, activeSession, bgcolor = panel, text_color = showHUD and indicatorEnabled ? activeSessionColor : color.new(activeSessionColor, 100), text_size = f_label_size(hudTextSize), text_halign = text.align_right)
-    table.cell(hud, 0, 2, "OR", bgcolor = alternate, text_color = mutedText, text_size = f_label_size(hudTextSize), text_halign = text.align_left)
-    table.cell(hud, 1, 2, orText, bgcolor = alternate, text_color = visibleText, text_size = f_label_size(hudTextSize), text_halign = text.align_right)
-    table.cell(hud, 0, 3, "IB", bgcolor = panel, text_color = mutedText, text_size = f_label_size(hudTextSize), text_halign = text.align_left)
-    table.cell(hud, 1, 3, ibText, bgcolor = panel, text_color = visibleText, text_size = f_label_size(hudTextSize), text_halign = text.align_right)
-    table.cell(hud, 0, 4, vwapLabel, bgcolor = alternate, text_color = mutedText, text_size = f_label_size(hudTextSize), text_halign = text.align_left)
-    table.cell(hud, 1, 4, vwapText, bgcolor = alternate, text_color = showHUD and indicatorEnabled ? vwapColor : color.new(vwapColor, 100), text_size = f_label_size(hudTextSize), text_halign = text.align_right)
-    table.cell(hud, 0, 5, "State", bgcolor = panel, text_color = mutedText, text_size = f_label_size(hudTextSize), text_halign = text.align_left)
-    table.cell(hud, 1, 5, lastStateText, bgcolor = panel, text_color = visibleText, text_size = f_label_size(hudTextSize), text_halign = text.align_right)
-    table.cell(hud, 0, 6, "Data", bgcolor = alternate, text_color = mutedText, text_size = f_label_size(hudTextSize), text_halign = text.align_left)
-    table.cell(hud, 1, 6, dataDetail, bgcolor = alternate, text_color = showHUD and indicatorEnabled ? dataDetailColor : color.new(dataDetailColor, 100), text_size = f_label_size(hudTextSize), text_halign = text.align_right)
+    table.cell(hud, 0, 0, "Futures Levels", bgcolor = showHUD and indicatorEnabled ? color.new(accentColor, 18) : color.new(accentColor, 100), text_color = visibleText, text_size = f_label_size(hudTextSize), text_halign = text.align_left)
+    table.cell(hud, 0, 1, "Opening range", bgcolor = alternate, text_color = mutedText, text_size = f_label_size(hudTextSize), text_halign = text.align_left)
+    table.cell(hud, 1, 1, orText, bgcolor = alternate, text_color = visibleText, text_size = f_label_size(hudTextSize), text_halign = text.align_right)
+    table.cell(hud, 0, 2, "Initial balance", bgcolor = panel, text_color = mutedText, text_size = f_label_size(hudTextSize), text_halign = text.align_left)
+    table.cell(hud, 1, 2, ibText, bgcolor = panel, text_color = visibleText, text_size = f_label_size(hudTextSize), text_halign = text.align_right)
+    table.cell(hud, 0, 3, vwapLabel, bgcolor = alternate, text_color = mutedText, text_size = f_label_size(hudTextSize), text_halign = text.align_left)
+    table.cell(hud, 1, 3, vwapText, bgcolor = alternate, text_color = showHUD and indicatorEnabled ? vwapColor : color.new(vwapColor, 100), text_size = f_label_size(hudTextSize), text_halign = text.align_right)
+    table.cell(hud, 0, 4, "Data", bgcolor = alternate, text_color = mutedText, text_size = f_label_size(hudTextSize), text_halign = text.align_left)
+    table.cell(hud, 1, 4, dataDetail, bgcolor = alternate, text_color = showHUD and indicatorEnabled ? dataDetailColor : color.new(dataDetailColor, 100), text_size = f_label_size(hudTextSize), text_halign = text.align_right)
+    if a8Details
+        table.cell(hud, 0, 5, "Session", bgcolor = panel, text_color = mutedText, text_size = f_label_size(hudTextSize), text_halign = text.align_left)
+        table.cell(hud, 1, 5, activeSession, bgcolor = panel, text_color = showHUD and indicatorEnabled ? activeSessionColor : color.new(activeSessionColor, 100), text_size = f_label_size(hudTextSize), text_halign = text.align_right)
+        table.cell(hud, 0, 6, "State", bgcolor = panel, text_color = mutedText, text_size = f_label_size(hudTextSize), text_halign = text.align_left)
+        table.cell(hud, 1, 6, lastStateText, bgcolor = panel, text_color = visibleText, text_size = f_label_size(hudTextSize), text_halign = text.align_right)
 
 alertcondition(stateAcceptedAbove, "Meridian — Level accepted above", "Meridian Futures Levels: price accepted above a tracked level.")
 alertcondition(stateAcceptedBelow, "Meridian — Level accepted below", "Meridian Futures Levels: price accepted below a tracked level.")

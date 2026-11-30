@@ -57,24 +57,25 @@ int a5EarlyHour = input.int(13, "Early close hour", minval = 0, maxval = 23, gro
 int a5EarlyMinute = input.int(0, "Early close minute", minval = 0, maxval = 59, group = G_INTEGRITY)
 bool a5Research = input.bool(false, "Show profile integrity research values", group = G_INTEGRITY)
 int a51History = input.int(600, "Recent profile analytics bars (0 = full history)", minval = 0, maxval = 5000, group = G_INTEGRITY)
-string a51Display = input.string("Compatible", "Profile rendering", options = ["Compatible", "Chart objects", "Plots only"], group = G_INTEGRITY)
+string a51Display = input.string("Histogram", "Profile rendering", options = ["Histogram", "Compatible", "Chart objects", "Plots only"], group = G_INTEGRITY)
 bool a51TableMode = a51Display == "Compatible"
+bool a81Histogram = a51Display == "Histogram"
 bool a51ObjectMode = a51Display == "Chart objects"
 
 bool showCurrentProfile = input.bool(true, "Show current profile", group = G_DISPLAY)
-bool showPreviousProfile = input.bool(true, "Show previous profile", group = G_DISPLAY)
+bool showPreviousProfile = input.bool(false, "Show previous profile", group = G_DISPLAY)
 int profileOffsetBars = input.int(5, "Profile offset from latest bar", minval = 1, maxval = 100, group = G_DISPLAY)
 int maximumProfileWidthBars = input.int(20, "Maximum TPO width (bars)", minval = 6, maxval = 50, group = G_DISPLAY)
 int profileGapBars = input.int(3, "Gap between profiles", minval = 1, maxval = 20, group = G_DISPLAY)
 bool showRowCounts = input.bool(false, "Show TPO count on rows", group = G_DISPLAY)
 bool showProfileNames = input.bool(true, "Show Current / Previous labels", group = G_DISPLAY)
 bool showValueAreaShading = input.bool(true, "Highlight value-area rows", group = G_DISPLAY)
-bool showProfileMidpoint = input.bool(true, "Show profile midpoint", group = G_DISPLAY)
+bool showProfileMidpoint = input.bool(false, "Show profile midpoint", group = G_DISPLAY)
 
 bool showCurrentLevels = input.bool(true, "Show current POC / VAH / VAL", group = G_LEVELS)
 bool extendPreviousLevels = input.bool(true, "Extend previous POC / VAH / VAL", group = G_LEVELS)
 bool showInitialBalance = input.bool(true, "Show Initial Balance", group = G_LEVELS)
-bool showIbExtensions = input.bool(true, "Show IB range extensions", group = G_LEVELS)
+bool showIbExtensions = input.bool(false, "Show IB range extensions", group = G_LEVELS)
 float firstIbExtension = input.float(0.5, "First IB extension", minval = 0.1, maxval = 5.0, step = 0.1, inline = "ibext", group = G_LEVELS)
 float secondIbExtension = input.float(1.0, "Second", minval = 0.1, maxval = 10.0, step = 0.1, inline = "ibext", group = G_LEVELS)
 bool showSessionOpenClose = input.bool(false, "Show session open / close", group = G_LEVELS)
@@ -104,26 +105,29 @@ float ibNarrowPercentile = input.float(25.0, "Narrow threshold percentile", minv
 float ibWidePercentile = input.float(75.0, "Wide", minval = 55.0, maxval = 95.0, step = 1.0, inline = "ibclass", group = G_IBQUAL)
 float ibExtremePercentile = input.float(90.0, "Extreme", minval = 70.0, maxval = 99.0, step = 1.0, inline = "ibclass2", group = G_IBQUAL)
 
-color accentColor = input.color(#8B5CF6, "Brand / header", group = G_THEME)
-color secondaryColor = input.color(#C4B5FD, "Secondary", group = G_THEME)
-color valueAreaColor = input.color(#8B5CF6, "Current value area", group = G_THEME)
-color outsideValueColor = input.color(#334155, "Current outside value", group = G_THEME)
-color previousValueColor = input.color(#C4B5FD, "Previous value area", group = G_THEME)
-color previousOutsideColor = input.color(#334155, "Previous outside value", group = G_THEME)
-color pocColor = input.color(#38BDF8, "TPO POC / information", group = G_THEME)
-color developingColor = input.color(#A1A1AA, "Developing", group = G_THEME)
-color singlePrintColor = input.color(#38BDF8, "Single prints", group = G_THEME)
-color poorColor = input.color(#FBBF24, "Warning / poor high-low", group = G_THEME)
-color bullishColor = input.color(#2DD4BF, "Bullish migration", group = G_THEME)
-color bearishColor = input.color(#F87171, "Bearish migration", group = G_THEME)
-color neutralColor = input.color(#94A3B8, "Neutral", group = G_THEME)
-color panelColor = input.color(#090E17, "Dashboard background", group = G_THEME)
-color borderColor = input.color(#334155, "Dashboard border", group = G_THEME)
-color textColor = input.color(#F8FAFC, "Text", group = G_THEME)
+color accentColor = input.color(#8B73C9, "Brand / header", group = G_THEME)
+color secondaryColor = input.color(#C8BCE9, "Secondary", group = G_THEME)
+color valueAreaColor = input.color(#8B73C9, "Current value area", group = G_THEME)
+color outsideValueColor = input.color(#343240, "Current outside value", group = G_THEME)
+color previousValueColor = input.color(#C8BCE9, "Previous value area", group = G_THEME)
+color previousOutsideColor = input.color(#343240, "Previous outside value", group = G_THEME)
+color pocColor = input.color(#A5A6C7, "TPO POC / information", group = G_THEME)
+color developingColor = input.color(#9C9DAA, "Developing", group = G_THEME)
+color singlePrintColor = input.color(#A5A6C7, "Single prints", group = G_THEME)
+color poorColor = input.color(#D8B477, "Warning / poor high-low", group = G_THEME)
+color bullishColor = input.color(#B6A0E6, "Bullish migration", group = G_THEME)
+color bearishColor = input.color(#C77DAA, "Bearish migration", group = G_THEME)
+color neutralColor = input.color(#A3A6B4, "Neutral", group = G_THEME)
+color panelColor = input.color(#111119, "Dashboard background", group = G_THEME)
+color borderColor = input.color(#343240, "Dashboard border", group = G_THEME)
+color textColor = input.color(#ECEAF2, "Text", group = G_THEME)
 int profileTransparency = input.int(84, "Current profile transparency", minval = 70, maxval = 95, group = G_THEME)
 int previousProfileTransparency = input.int(90, "Previous profile transparency", minval = 75, maxval = 98, group = G_THEME)
 
 bool showDashboard = input.bool(true, "Show dashboard", group = G_DASH)
+bool a8Details = input.bool(false, "Detailed dashboard", group = G_DASH)
+bool a8RowDetail = input.bool(false, "Detailed TPO distribution", group = G_DISPLAY)
+bool a8ProfileTags = input.bool(true, "Label compatible profile levels", group = G_DISPLAY)
 string dashboardTextSize = input.string("Small", "Dashboard text size", options = ["Tiny", "Small", "Normal"], group = G_DASH)
 
 bool enableDynamicAlerts = input.bool(false, "Enable dynamic JSON alert() calls", group = G_ALERTS)
@@ -1240,11 +1244,13 @@ string locationState = currentLocation + " · " + ibState
 string warningState = chartWarning or not a5SessionConfig ? "CHECK CHART / SESSION" : currentOverflow or (currentHasData and a5Coverage and not curValid) ? "ROW DENSITY / INTEGRITY" : currentHasData and not a5Coverage ? "INCOMPLETE SESSION" : showEstimatedVolume and (not a5VolumeCoverage or (curValid and not a5VolumeConserved)) ? "VOLUME INCOMPLETE" : dataState
 
 var table dashboard = table.new(
-     position.top_right, 2, 7,
+     position.top_right, 2, a8Details ? 7 : 5,
      bgcolor = color.new(panelColor, 8),
      frame_color = color.new(borderColor, 25), frame_width = 1,
      border_color = color.new(borderColor, 78), border_width = 1)
 
+if barstate.isfirst
+    table.merge_cells(dashboard, 0, 0, 1, 0)
 if barstate.islast
     bool visible = indicatorEnabled and showDashboard
     color invisible = color.new(panelColor, 100)
@@ -1254,20 +1260,20 @@ if barstate.islast
     table.set_bgcolor(dashboard, bg)
     table.set_frame_color(dashboard, visible ? color.new(borderColor, 25) : color.new(borderColor, 100))
     table.set_border_color(dashboard, visible ? color.new(borderColor, 78) : color.new(borderColor, 100))
-    table.cell(dashboard, 0, 0, "Meridian -- Futures Profile", text_color = fg, bgcolor = visible ? color.new(accentColor, 72) : invisible, text_size = f_text_size(dashboardTextSize), text_halign = text.align_left)
-    table.cell(dashboard, 1, 0, "", text_color = fg, bgcolor = visible ? color.new(accentColor, 72) : invisible, text_size = f_text_size(dashboardTextSize))
+    table.cell(dashboard, 0, 0, "Futures Profile", text_color = fg, bgcolor = visible ? color.new(accentColor, 25) : invisible, text_size = f_text_size(dashboardTextSize), text_halign = text.align_left)
     table.cell(dashboard, 0, 1, "Auction", text_color = muted, text_size = f_text_size(dashboardTextSize))
     table.cell(dashboard, 1, 1, auctionState, text_color = visible ? auctionColor : color.new(auctionColor, 100), text_size = f_text_size(dashboardTextSize), text_halign = text.align_right)
-    table.cell(dashboard, 0, 2, "Value", text_color = muted, text_size = f_text_size(dashboardTextSize))
-    table.cell(dashboard, 1, 2, valueState, text_color = fg, text_size = f_text_size(dashboardTextSize), text_halign = text.align_right)
-    table.cell(dashboard, 0, 3, "Profile", text_color = muted, text_size = f_text_size(dashboardTextSize))
-    table.cell(dashboard, 1, 3, profileState, text_color = fg, text_size = f_text_size(dashboardTextSize), text_halign = text.align_right)
-    table.cell(dashboard, 0, 4, "IB", text_color = muted, text_size = f_text_size(dashboardTextSize))
-    table.cell(dashboard, 1, 4, ibDetail, text_color = visible ? (ibQuality == "EXTREME" ? poorColor : ibQuality == "NARROW" ? developingColor : fg) : color.new(textColor, 100), text_size = f_text_size(dashboardTextSize), text_halign = text.align_right)
-    table.cell(dashboard, 0, 5, "Location", text_color = muted, text_size = f_text_size(dashboardTextSize))
-    table.cell(dashboard, 1, 5, locationState, text_color = fg, text_size = f_text_size(dashboardTextSize), text_halign = text.align_right)
-    table.cell(dashboard, 0, 6, "Data", text_color = muted, text_size = f_text_size(dashboardTextSize))
-    table.cell(dashboard, 1, 6, warningState, text_color = visible ? (chartWarning or currentOverflow or previousOverflow ? poorColor : dataStale ? poorColor : textColor) : color.new(textColor, 100), text_size = f_text_size(dashboardTextSize), text_halign = text.align_right)
+    table.cell(dashboard, 0, 2, "Location", text_color = muted, text_size = f_text_size(dashboardTextSize))
+    table.cell(dashboard, 1, 2, locationState, text_color = fg, text_size = f_text_size(dashboardTextSize), text_halign = text.align_right)
+    table.cell(dashboard, 0, 3, "Initial balance", text_color = muted, text_size = f_text_size(dashboardTextSize))
+    table.cell(dashboard, 1, 3, (a8Details ? ibDetail : ibQuality), text_color = visible ? (ibQuality == "EXTREME" ? poorColor : ibQuality == "NARROW" ? developingColor : fg) : color.new(textColor, 100), text_size = f_text_size(dashboardTextSize), text_halign = text.align_right)
+    table.cell(dashboard, 0, 4, "Data", text_color = muted, text_size = f_text_size(dashboardTextSize))
+    table.cell(dashboard, 1, 4, warningState, text_color = visible ? (chartWarning or currentOverflow or previousOverflow ? poorColor : dataStale ? poorColor : textColor) : color.new(textColor, 100), text_size = f_text_size(dashboardTextSize), text_halign = text.align_right)
+    if a8Details
+        table.cell(dashboard, 0, 5, "Value", text_color = muted, text_size = f_text_size(dashboardTextSize))
+        table.cell(dashboard, 1, 5, valueState, text_color = fg, text_size = f_text_size(dashboardTextSize), text_halign = text.align_right)
+        table.cell(dashboard, 0, 6, "Profile", text_color = muted, text_size = f_text_size(dashboardTextSize))
+        table.cell(dashboard, 1, 6, profileState, text_color = fg, text_size = f_text_size(dashboardTextSize), text_halign = text.align_right)
 
 bool previousPocEvent = a51Compute and not a51Entering and barstate.isconfirmed and alertPreviousLevels and previousPocTouched and not previousPocTouched[1]
 bool previousVahEvent = a51Compute and not a51Entering and barstate.isconfirmed and alertPreviousLevels and previousVahTouched and not previousVahTouched[1]
@@ -1364,12 +1370,367 @@ f_a51_band(table t, int col, int index, bool valid, map<int,int> counts, int lo,
     table.cell(t,col+1,index+1,countText,text_color=textColor,text_size=size.tiny,bgcolor=shade)
     true
 
-var table a51ProfileTable = table.new(position.middle_right,4,13,bgcolor=color.new(panelColor,10))
-if barstate.islast and indicatorEnabled and a51TableMode
+var table a51ProfileTable = table.new(position.middle_right,a8RowDetail ? 4 : 3,a8RowDetail ? 13 : 5,bgcolor=color.new(panelColor,100))
+f_a8_summary(table t, int row, string name, float current, float prior, color shade) =>
+    table.cell(t,0,row,name,text_color=shade,bgcolor=color.new(panelColor,5),text_size=size.small)
+    table.cell(t,1,row,showCurrentProfile and curValid and not na(current) ? str.tostring(current,format.mintick) : "—",text_color=textColor,bgcolor=color.new(panelColor,5),text_size=size.small)
+    table.cell(t,2,row,showPreviousProfile and prevValid and not na(prior) ? str.tostring(prior,format.mintick) : "—",text_color=textColor,bgcolor=color.new(panelColor,5),text_size=size.small)
+    true
+if barstate.islast and indicatorEnabled and a51TableMode and a8RowDetail
     table.cell(a51ProfileTable,0,0,"CURRENT TPO",text_color=textColor,bgcolor=color.new(accentColor,65),text_size=size.tiny)
-    table.cell(a51ProfileTable,1,0,curValid ? "MAX/ROW" : "N/A",text_color=textColor,bgcolor=color.new(accentColor,65),text_size=size.tiny)
+    table.cell(a51ProfileTable,1,0,curValid ? "Peak TPO" : "N/A",text_color=textColor,bgcolor=color.new(accentColor,65),text_size=size.tiny)
     table.cell(a51ProfileTable,2,0,"PRIOR TPO",text_color=textColor,bgcolor=color.new(accentColor,65),text_size=size.tiny)
-    table.cell(a51ProfileTable,3,0,prevValid ? "MAX/ROW" : "N/A",text_color=textColor,bgcolor=color.new(accentColor,65),text_size=size.tiny)
+    table.cell(a51ProfileTable,3,0,prevValid ? "Peak TPO" : "N/A",text_color=textColor,bgcolor=color.new(accentColor,65),text_size=size.tiny)
     for i=0 to 11
         f_a51_band(a51ProfileTable,0,i,showCurrentProfile and curValid,currentTpo,displayCurrentMinRow,displayCurrentMaxRow,currentRowSize,includeActiveBlock,activeLowRow,activeHighRow,curPocRow,curValRow,curVahRow,curMaxCount,true)
         f_a51_band(a51ProfileTable,2,i,showPreviousProfile and prevValid,previousTpo,previousMinRow,previousMaxRow,previousRowSize,false,int(na),int(na),prevPocRow,prevValRow,prevVahRow,prevMaxCount,false)
+
+if barstate.islast and indicatorEnabled and a51TableMode and not a8RowDetail and (showCurrentProfile or showPreviousProfile)
+    table.cell(a51ProfileTable,0,0,"TPO levels",text_color=textColor,bgcolor=color.new(accentColor,35),text_size=size.small)
+    table.cell(a51ProfileTable,1,0,"Current",text_color=textColor,bgcolor=color.new(accentColor,35),text_size=size.small)
+    table.cell(a51ProfileTable,2,0,"Prior",text_color=textColor,bgcolor=color.new(accentColor,35),text_size=size.small)
+    f_a8_summary(a51ProfileTable,1,"VAH",curVah,prevVah,secondaryColor)
+    f_a8_summary(a51ProfileTable,2,"POC",curPoc,prevPoc,pocColor)
+    f_a8_summary(a51ProfileTable,3,"VAL",curVal,prevVal,secondaryColor)
+    table.cell(a51ProfileTable,0,4,"TPO · time, not volume",text_color=neutralColor,text_size=size.tiny)
+
+f_a8_profile_tag(label tag, bool visible, float price, string title, color tint) =>
+    label result = tag
+    if visible and not na(price)
+        if na(result)
+            result := label.new(bar_index+1,price,title,xloc=xloc.bar_index,style=label.style_label_left,color=color.new(panelColor,20),textcolor=tint,size=size.small)
+        else
+            label.set_xy(result,bar_index+1,price)
+            label.set_text(result,title)
+            label.set_textcolor(result,tint)
+    else if not na(result)
+        label.delete(result)
+        result := na
+    result
+var label a8PocTag = na
+var label a8VahTag = na
+var label a8ValTag = na
+var label a8IbhTag = na
+var label a8IblTag = na
+if barstate.islast
+    bool a8CurTags = a51Plot and a8ProfileTags and showCurrentLevels and curValid and not newRTH
+    bool a8IbTags = a51Plot and a8ProfileTags and showInitialBalance and a5Coverage and currentIbRecorded and not newRTH
+    a8PocTag := f_a8_profile_tag(a8PocTag,a8CurTags,curPoc,"TPO POC",pocColor)
+    a8VahTag := f_a8_profile_tag(a8VahTag,a8CurTags,curVah,"Value high",developingColor)
+    a8ValTag := f_a8_profile_tag(a8ValTag,a8CurTags,curVal,"Value low",developingColor)
+    a8IbhTag := f_a8_profile_tag(a8IbhTag,a8IbTags,currentIbHigh,"IB high",secondaryColor)
+    a8IblTag := f_a8_profile_tag(a8IblTag,a8IbTags,currentIbLow,"IB low",secondaryColor)
+
+// A8.1 price-aligned TPO histogram: separate scalar handles, no drawing arrays.
+// Grouping is display-only; maximum constituent TPO count is the bar width.
+f_a81_row(box handle, int index, bool valid, map<int,int> counts, int lo, int hi, float step, bool active, int alo, int ahi, int poc, int valRow, int vahRow, int peak, int left, bool current) =>
+    box result = handle
+    bool draw = false
+    if valid and not na(lo) and not na(hi) and hi >= lo and not na(step) and step > 0 and not na(peak) and peak > 0
+        int stride = math.max(1, int(math.ceil((hi-lo+1) / float(math.min(maximumRenderedRows,64)))))
+        int lower = lo + index * stride
+        int upper = math.min(hi, lower+stride-1)
+        if index < math.min(maximumRenderedRows,64) and lower <= hi
+            int n = 0
+            for k=lower to upper
+                n := math.max(n,f_tpo_count(counts,k,active,alo,ahi))
+            if n > 0
+                draw := true
+                bool isPoc = lower <= poc and upper >= poc
+                bool isValue = upper >= valRow and lower <= vahRow
+                color tint = isPoc ? pocColor : isValue and showValueAreaShading ? (current ? valueAreaColor : previousValueColor) : neutralColor
+                int baseAlpha = current ? profileTransparency : previousProfileTransparency
+                int alpha = isPoc ? math.max(15,baseAlpha-42) : isValue and showValueAreaShading ? math.max(25,baseAlpha-22) : math.min(95,baseAlpha+3)
+                int right = left + math.min(maximumProfileWidthBars,math.max(1,int(math.round(float(n)/peak*maximumProfileWidthBars))))
+                float top = f_row_high(upper,step)
+                float bottom = f_row_low(lower,step)
+                if na(result)
+                    result := box.new(left,top,right,bottom,xloc=xloc.bar_index,border_width=0,bgcolor=color.new(tint,alpha))
+                else
+                    box.set_lefttop(result,left,top)
+                    box.set_rightbottom(result,right,bottom)
+                    box.set_bgcolor(result,color.new(tint,alpha))
+                box.set_text(result,showRowCounts ? str.tostring(n) : "")
+                box.set_text_color(result,textColor)
+                box.set_text_size(result,size.tiny)
+    if not draw and not na(result)
+        box.delete(result)
+        result := na
+    result
+f_a81_name(label handle, bool visible, int x, float price, string title) =>
+    label result = handle
+    if visible and not na(price)
+        if na(result)
+            result := label.new(x,price,title,xloc=xloc.bar_index,style=label.style_label_left,color=color.new(panelColor,20),textcolor=textColor,size=size.tiny)
+        else
+            label.set_xy(result,x,price)
+            label.set_text(result,title)
+    else if not na(result)
+        label.delete(result)
+        result := na
+    result
+var label a81CurrentName = na
+var label a81PriorName = na
+var box a81Cur00 = na
+var box a81Cur01 = na
+var box a81Cur02 = na
+var box a81Cur03 = na
+var box a81Cur04 = na
+var box a81Cur05 = na
+var box a81Cur06 = na
+var box a81Cur07 = na
+var box a81Cur08 = na
+var box a81Cur09 = na
+var box a81Cur10 = na
+var box a81Cur11 = na
+var box a81Cur12 = na
+var box a81Cur13 = na
+var box a81Cur14 = na
+var box a81Cur15 = na
+var box a81Cur16 = na
+var box a81Cur17 = na
+var box a81Cur18 = na
+var box a81Cur19 = na
+var box a81Cur20 = na
+var box a81Cur21 = na
+var box a81Cur22 = na
+var box a81Cur23 = na
+var box a81Cur24 = na
+var box a81Cur25 = na
+var box a81Cur26 = na
+var box a81Cur27 = na
+var box a81Cur28 = na
+var box a81Cur29 = na
+var box a81Cur30 = na
+var box a81Cur31 = na
+var box a81Cur32 = na
+var box a81Cur33 = na
+var box a81Cur34 = na
+var box a81Cur35 = na
+var box a81Cur36 = na
+var box a81Cur37 = na
+var box a81Cur38 = na
+var box a81Cur39 = na
+var box a81Cur40 = na
+var box a81Cur41 = na
+var box a81Cur42 = na
+var box a81Cur43 = na
+var box a81Cur44 = na
+var box a81Cur45 = na
+var box a81Cur46 = na
+var box a81Cur47 = na
+var box a81Cur48 = na
+var box a81Cur49 = na
+var box a81Cur50 = na
+var box a81Cur51 = na
+var box a81Cur52 = na
+var box a81Cur53 = na
+var box a81Cur54 = na
+var box a81Cur55 = na
+var box a81Cur56 = na
+var box a81Cur57 = na
+var box a81Cur58 = na
+var box a81Cur59 = na
+var box a81Cur60 = na
+var box a81Cur61 = na
+var box a81Cur62 = na
+var box a81Cur63 = na
+var box a81Prev00 = na
+var box a81Prev01 = na
+var box a81Prev02 = na
+var box a81Prev03 = na
+var box a81Prev04 = na
+var box a81Prev05 = na
+var box a81Prev06 = na
+var box a81Prev07 = na
+var box a81Prev08 = na
+var box a81Prev09 = na
+var box a81Prev10 = na
+var box a81Prev11 = na
+var box a81Prev12 = na
+var box a81Prev13 = na
+var box a81Prev14 = na
+var box a81Prev15 = na
+var box a81Prev16 = na
+var box a81Prev17 = na
+var box a81Prev18 = na
+var box a81Prev19 = na
+var box a81Prev20 = na
+var box a81Prev21 = na
+var box a81Prev22 = na
+var box a81Prev23 = na
+var box a81Prev24 = na
+var box a81Prev25 = na
+var box a81Prev26 = na
+var box a81Prev27 = na
+var box a81Prev28 = na
+var box a81Prev29 = na
+var box a81Prev30 = na
+var box a81Prev31 = na
+var box a81Prev32 = na
+var box a81Prev33 = na
+var box a81Prev34 = na
+var box a81Prev35 = na
+var box a81Prev36 = na
+var box a81Prev37 = na
+var box a81Prev38 = na
+var box a81Prev39 = na
+var box a81Prev40 = na
+var box a81Prev41 = na
+var box a81Prev42 = na
+var box a81Prev43 = na
+var box a81Prev44 = na
+var box a81Prev45 = na
+var box a81Prev46 = na
+var box a81Prev47 = na
+var box a81Prev48 = na
+var box a81Prev49 = na
+var box a81Prev50 = na
+var box a81Prev51 = na
+var box a81Prev52 = na
+var box a81Prev53 = na
+var box a81Prev54 = na
+var box a81Prev55 = na
+var box a81Prev56 = na
+var box a81Prev57 = na
+var box a81Prev58 = na
+var box a81Prev59 = na
+var box a81Prev60 = na
+var box a81Prev61 = na
+var box a81Prev62 = na
+var box a81Prev63 = na
+if barstate.islast
+    int a81Left = bar_index + profileOffsetBars
+    int a81PriorLeft = a81Left + (showCurrentProfile ? maximumProfileWidthBars + profileGapBars : 0)
+    bool a81Current = indicatorEnabled and a81Histogram and showCurrentProfile and curValid and not newRTH
+    bool a81Prior = indicatorEnabled and a81Histogram and showPreviousProfile and prevValid and not newRTH
+    a81Cur00 := f_a81_row(a81Cur00,0,a81Current,currentTpo,displayCurrentMinRow,displayCurrentMaxRow,currentRowSize,includeActiveBlock,activeLowRow,activeHighRow,curPocRow,curValRow,curVahRow,curMaxCount,a81Left,true)
+    a81Cur01 := f_a81_row(a81Cur01,1,a81Current,currentTpo,displayCurrentMinRow,displayCurrentMaxRow,currentRowSize,includeActiveBlock,activeLowRow,activeHighRow,curPocRow,curValRow,curVahRow,curMaxCount,a81Left,true)
+    a81Cur02 := f_a81_row(a81Cur02,2,a81Current,currentTpo,displayCurrentMinRow,displayCurrentMaxRow,currentRowSize,includeActiveBlock,activeLowRow,activeHighRow,curPocRow,curValRow,curVahRow,curMaxCount,a81Left,true)
+    a81Cur03 := f_a81_row(a81Cur03,3,a81Current,currentTpo,displayCurrentMinRow,displayCurrentMaxRow,currentRowSize,includeActiveBlock,activeLowRow,activeHighRow,curPocRow,curValRow,curVahRow,curMaxCount,a81Left,true)
+    a81Cur04 := f_a81_row(a81Cur04,4,a81Current,currentTpo,displayCurrentMinRow,displayCurrentMaxRow,currentRowSize,includeActiveBlock,activeLowRow,activeHighRow,curPocRow,curValRow,curVahRow,curMaxCount,a81Left,true)
+    a81Cur05 := f_a81_row(a81Cur05,5,a81Current,currentTpo,displayCurrentMinRow,displayCurrentMaxRow,currentRowSize,includeActiveBlock,activeLowRow,activeHighRow,curPocRow,curValRow,curVahRow,curMaxCount,a81Left,true)
+    a81Cur06 := f_a81_row(a81Cur06,6,a81Current,currentTpo,displayCurrentMinRow,displayCurrentMaxRow,currentRowSize,includeActiveBlock,activeLowRow,activeHighRow,curPocRow,curValRow,curVahRow,curMaxCount,a81Left,true)
+    a81Cur07 := f_a81_row(a81Cur07,7,a81Current,currentTpo,displayCurrentMinRow,displayCurrentMaxRow,currentRowSize,includeActiveBlock,activeLowRow,activeHighRow,curPocRow,curValRow,curVahRow,curMaxCount,a81Left,true)
+    a81Cur08 := f_a81_row(a81Cur08,8,a81Current,currentTpo,displayCurrentMinRow,displayCurrentMaxRow,currentRowSize,includeActiveBlock,activeLowRow,activeHighRow,curPocRow,curValRow,curVahRow,curMaxCount,a81Left,true)
+    a81Cur09 := f_a81_row(a81Cur09,9,a81Current,currentTpo,displayCurrentMinRow,displayCurrentMaxRow,currentRowSize,includeActiveBlock,activeLowRow,activeHighRow,curPocRow,curValRow,curVahRow,curMaxCount,a81Left,true)
+    a81Cur10 := f_a81_row(a81Cur10,10,a81Current,currentTpo,displayCurrentMinRow,displayCurrentMaxRow,currentRowSize,includeActiveBlock,activeLowRow,activeHighRow,curPocRow,curValRow,curVahRow,curMaxCount,a81Left,true)
+    a81Cur11 := f_a81_row(a81Cur11,11,a81Current,currentTpo,displayCurrentMinRow,displayCurrentMaxRow,currentRowSize,includeActiveBlock,activeLowRow,activeHighRow,curPocRow,curValRow,curVahRow,curMaxCount,a81Left,true)
+    a81Cur12 := f_a81_row(a81Cur12,12,a81Current,currentTpo,displayCurrentMinRow,displayCurrentMaxRow,currentRowSize,includeActiveBlock,activeLowRow,activeHighRow,curPocRow,curValRow,curVahRow,curMaxCount,a81Left,true)
+    a81Cur13 := f_a81_row(a81Cur13,13,a81Current,currentTpo,displayCurrentMinRow,displayCurrentMaxRow,currentRowSize,includeActiveBlock,activeLowRow,activeHighRow,curPocRow,curValRow,curVahRow,curMaxCount,a81Left,true)
+    a81Cur14 := f_a81_row(a81Cur14,14,a81Current,currentTpo,displayCurrentMinRow,displayCurrentMaxRow,currentRowSize,includeActiveBlock,activeLowRow,activeHighRow,curPocRow,curValRow,curVahRow,curMaxCount,a81Left,true)
+    a81Cur15 := f_a81_row(a81Cur15,15,a81Current,currentTpo,displayCurrentMinRow,displayCurrentMaxRow,currentRowSize,includeActiveBlock,activeLowRow,activeHighRow,curPocRow,curValRow,curVahRow,curMaxCount,a81Left,true)
+    a81Cur16 := f_a81_row(a81Cur16,16,a81Current,currentTpo,displayCurrentMinRow,displayCurrentMaxRow,currentRowSize,includeActiveBlock,activeLowRow,activeHighRow,curPocRow,curValRow,curVahRow,curMaxCount,a81Left,true)
+    a81Cur17 := f_a81_row(a81Cur17,17,a81Current,currentTpo,displayCurrentMinRow,displayCurrentMaxRow,currentRowSize,includeActiveBlock,activeLowRow,activeHighRow,curPocRow,curValRow,curVahRow,curMaxCount,a81Left,true)
+    a81Cur18 := f_a81_row(a81Cur18,18,a81Current,currentTpo,displayCurrentMinRow,displayCurrentMaxRow,currentRowSize,includeActiveBlock,activeLowRow,activeHighRow,curPocRow,curValRow,curVahRow,curMaxCount,a81Left,true)
+    a81Cur19 := f_a81_row(a81Cur19,19,a81Current,currentTpo,displayCurrentMinRow,displayCurrentMaxRow,currentRowSize,includeActiveBlock,activeLowRow,activeHighRow,curPocRow,curValRow,curVahRow,curMaxCount,a81Left,true)
+    a81Cur20 := f_a81_row(a81Cur20,20,a81Current,currentTpo,displayCurrentMinRow,displayCurrentMaxRow,currentRowSize,includeActiveBlock,activeLowRow,activeHighRow,curPocRow,curValRow,curVahRow,curMaxCount,a81Left,true)
+    a81Cur21 := f_a81_row(a81Cur21,21,a81Current,currentTpo,displayCurrentMinRow,displayCurrentMaxRow,currentRowSize,includeActiveBlock,activeLowRow,activeHighRow,curPocRow,curValRow,curVahRow,curMaxCount,a81Left,true)
+    a81Cur22 := f_a81_row(a81Cur22,22,a81Current,currentTpo,displayCurrentMinRow,displayCurrentMaxRow,currentRowSize,includeActiveBlock,activeLowRow,activeHighRow,curPocRow,curValRow,curVahRow,curMaxCount,a81Left,true)
+    a81Cur23 := f_a81_row(a81Cur23,23,a81Current,currentTpo,displayCurrentMinRow,displayCurrentMaxRow,currentRowSize,includeActiveBlock,activeLowRow,activeHighRow,curPocRow,curValRow,curVahRow,curMaxCount,a81Left,true)
+    a81Cur24 := f_a81_row(a81Cur24,24,a81Current,currentTpo,displayCurrentMinRow,displayCurrentMaxRow,currentRowSize,includeActiveBlock,activeLowRow,activeHighRow,curPocRow,curValRow,curVahRow,curMaxCount,a81Left,true)
+    a81Cur25 := f_a81_row(a81Cur25,25,a81Current,currentTpo,displayCurrentMinRow,displayCurrentMaxRow,currentRowSize,includeActiveBlock,activeLowRow,activeHighRow,curPocRow,curValRow,curVahRow,curMaxCount,a81Left,true)
+    a81Cur26 := f_a81_row(a81Cur26,26,a81Current,currentTpo,displayCurrentMinRow,displayCurrentMaxRow,currentRowSize,includeActiveBlock,activeLowRow,activeHighRow,curPocRow,curValRow,curVahRow,curMaxCount,a81Left,true)
+    a81Cur27 := f_a81_row(a81Cur27,27,a81Current,currentTpo,displayCurrentMinRow,displayCurrentMaxRow,currentRowSize,includeActiveBlock,activeLowRow,activeHighRow,curPocRow,curValRow,curVahRow,curMaxCount,a81Left,true)
+    a81Cur28 := f_a81_row(a81Cur28,28,a81Current,currentTpo,displayCurrentMinRow,displayCurrentMaxRow,currentRowSize,includeActiveBlock,activeLowRow,activeHighRow,curPocRow,curValRow,curVahRow,curMaxCount,a81Left,true)
+    a81Cur29 := f_a81_row(a81Cur29,29,a81Current,currentTpo,displayCurrentMinRow,displayCurrentMaxRow,currentRowSize,includeActiveBlock,activeLowRow,activeHighRow,curPocRow,curValRow,curVahRow,curMaxCount,a81Left,true)
+    a81Cur30 := f_a81_row(a81Cur30,30,a81Current,currentTpo,displayCurrentMinRow,displayCurrentMaxRow,currentRowSize,includeActiveBlock,activeLowRow,activeHighRow,curPocRow,curValRow,curVahRow,curMaxCount,a81Left,true)
+    a81Cur31 := f_a81_row(a81Cur31,31,a81Current,currentTpo,displayCurrentMinRow,displayCurrentMaxRow,currentRowSize,includeActiveBlock,activeLowRow,activeHighRow,curPocRow,curValRow,curVahRow,curMaxCount,a81Left,true)
+    a81Cur32 := f_a81_row(a81Cur32,32,a81Current,currentTpo,displayCurrentMinRow,displayCurrentMaxRow,currentRowSize,includeActiveBlock,activeLowRow,activeHighRow,curPocRow,curValRow,curVahRow,curMaxCount,a81Left,true)
+    a81Cur33 := f_a81_row(a81Cur33,33,a81Current,currentTpo,displayCurrentMinRow,displayCurrentMaxRow,currentRowSize,includeActiveBlock,activeLowRow,activeHighRow,curPocRow,curValRow,curVahRow,curMaxCount,a81Left,true)
+    a81Cur34 := f_a81_row(a81Cur34,34,a81Current,currentTpo,displayCurrentMinRow,displayCurrentMaxRow,currentRowSize,includeActiveBlock,activeLowRow,activeHighRow,curPocRow,curValRow,curVahRow,curMaxCount,a81Left,true)
+    a81Cur35 := f_a81_row(a81Cur35,35,a81Current,currentTpo,displayCurrentMinRow,displayCurrentMaxRow,currentRowSize,includeActiveBlock,activeLowRow,activeHighRow,curPocRow,curValRow,curVahRow,curMaxCount,a81Left,true)
+    a81Cur36 := f_a81_row(a81Cur36,36,a81Current,currentTpo,displayCurrentMinRow,displayCurrentMaxRow,currentRowSize,includeActiveBlock,activeLowRow,activeHighRow,curPocRow,curValRow,curVahRow,curMaxCount,a81Left,true)
+    a81Cur37 := f_a81_row(a81Cur37,37,a81Current,currentTpo,displayCurrentMinRow,displayCurrentMaxRow,currentRowSize,includeActiveBlock,activeLowRow,activeHighRow,curPocRow,curValRow,curVahRow,curMaxCount,a81Left,true)
+    a81Cur38 := f_a81_row(a81Cur38,38,a81Current,currentTpo,displayCurrentMinRow,displayCurrentMaxRow,currentRowSize,includeActiveBlock,activeLowRow,activeHighRow,curPocRow,curValRow,curVahRow,curMaxCount,a81Left,true)
+    a81Cur39 := f_a81_row(a81Cur39,39,a81Current,currentTpo,displayCurrentMinRow,displayCurrentMaxRow,currentRowSize,includeActiveBlock,activeLowRow,activeHighRow,curPocRow,curValRow,curVahRow,curMaxCount,a81Left,true)
+    a81Cur40 := f_a81_row(a81Cur40,40,a81Current,currentTpo,displayCurrentMinRow,displayCurrentMaxRow,currentRowSize,includeActiveBlock,activeLowRow,activeHighRow,curPocRow,curValRow,curVahRow,curMaxCount,a81Left,true)
+    a81Cur41 := f_a81_row(a81Cur41,41,a81Current,currentTpo,displayCurrentMinRow,displayCurrentMaxRow,currentRowSize,includeActiveBlock,activeLowRow,activeHighRow,curPocRow,curValRow,curVahRow,curMaxCount,a81Left,true)
+    a81Cur42 := f_a81_row(a81Cur42,42,a81Current,currentTpo,displayCurrentMinRow,displayCurrentMaxRow,currentRowSize,includeActiveBlock,activeLowRow,activeHighRow,curPocRow,curValRow,curVahRow,curMaxCount,a81Left,true)
+    a81Cur43 := f_a81_row(a81Cur43,43,a81Current,currentTpo,displayCurrentMinRow,displayCurrentMaxRow,currentRowSize,includeActiveBlock,activeLowRow,activeHighRow,curPocRow,curValRow,curVahRow,curMaxCount,a81Left,true)
+    a81Cur44 := f_a81_row(a81Cur44,44,a81Current,currentTpo,displayCurrentMinRow,displayCurrentMaxRow,currentRowSize,includeActiveBlock,activeLowRow,activeHighRow,curPocRow,curValRow,curVahRow,curMaxCount,a81Left,true)
+    a81Cur45 := f_a81_row(a81Cur45,45,a81Current,currentTpo,displayCurrentMinRow,displayCurrentMaxRow,currentRowSize,includeActiveBlock,activeLowRow,activeHighRow,curPocRow,curValRow,curVahRow,curMaxCount,a81Left,true)
+    a81Cur46 := f_a81_row(a81Cur46,46,a81Current,currentTpo,displayCurrentMinRow,displayCurrentMaxRow,currentRowSize,includeActiveBlock,activeLowRow,activeHighRow,curPocRow,curValRow,curVahRow,curMaxCount,a81Left,true)
+    a81Cur47 := f_a81_row(a81Cur47,47,a81Current,currentTpo,displayCurrentMinRow,displayCurrentMaxRow,currentRowSize,includeActiveBlock,activeLowRow,activeHighRow,curPocRow,curValRow,curVahRow,curMaxCount,a81Left,true)
+    a81Cur48 := f_a81_row(a81Cur48,48,a81Current,currentTpo,displayCurrentMinRow,displayCurrentMaxRow,currentRowSize,includeActiveBlock,activeLowRow,activeHighRow,curPocRow,curValRow,curVahRow,curMaxCount,a81Left,true)
+    a81Cur49 := f_a81_row(a81Cur49,49,a81Current,currentTpo,displayCurrentMinRow,displayCurrentMaxRow,currentRowSize,includeActiveBlock,activeLowRow,activeHighRow,curPocRow,curValRow,curVahRow,curMaxCount,a81Left,true)
+    a81Cur50 := f_a81_row(a81Cur50,50,a81Current,currentTpo,displayCurrentMinRow,displayCurrentMaxRow,currentRowSize,includeActiveBlock,activeLowRow,activeHighRow,curPocRow,curValRow,curVahRow,curMaxCount,a81Left,true)
+    a81Cur51 := f_a81_row(a81Cur51,51,a81Current,currentTpo,displayCurrentMinRow,displayCurrentMaxRow,currentRowSize,includeActiveBlock,activeLowRow,activeHighRow,curPocRow,curValRow,curVahRow,curMaxCount,a81Left,true)
+    a81Cur52 := f_a81_row(a81Cur52,52,a81Current,currentTpo,displayCurrentMinRow,displayCurrentMaxRow,currentRowSize,includeActiveBlock,activeLowRow,activeHighRow,curPocRow,curValRow,curVahRow,curMaxCount,a81Left,true)
+    a81Cur53 := f_a81_row(a81Cur53,53,a81Current,currentTpo,displayCurrentMinRow,displayCurrentMaxRow,currentRowSize,includeActiveBlock,activeLowRow,activeHighRow,curPocRow,curValRow,curVahRow,curMaxCount,a81Left,true)
+    a81Cur54 := f_a81_row(a81Cur54,54,a81Current,currentTpo,displayCurrentMinRow,displayCurrentMaxRow,currentRowSize,includeActiveBlock,activeLowRow,activeHighRow,curPocRow,curValRow,curVahRow,curMaxCount,a81Left,true)
+    a81Cur55 := f_a81_row(a81Cur55,55,a81Current,currentTpo,displayCurrentMinRow,displayCurrentMaxRow,currentRowSize,includeActiveBlock,activeLowRow,activeHighRow,curPocRow,curValRow,curVahRow,curMaxCount,a81Left,true)
+    a81Cur56 := f_a81_row(a81Cur56,56,a81Current,currentTpo,displayCurrentMinRow,displayCurrentMaxRow,currentRowSize,includeActiveBlock,activeLowRow,activeHighRow,curPocRow,curValRow,curVahRow,curMaxCount,a81Left,true)
+    a81Cur57 := f_a81_row(a81Cur57,57,a81Current,currentTpo,displayCurrentMinRow,displayCurrentMaxRow,currentRowSize,includeActiveBlock,activeLowRow,activeHighRow,curPocRow,curValRow,curVahRow,curMaxCount,a81Left,true)
+    a81Cur58 := f_a81_row(a81Cur58,58,a81Current,currentTpo,displayCurrentMinRow,displayCurrentMaxRow,currentRowSize,includeActiveBlock,activeLowRow,activeHighRow,curPocRow,curValRow,curVahRow,curMaxCount,a81Left,true)
+    a81Cur59 := f_a81_row(a81Cur59,59,a81Current,currentTpo,displayCurrentMinRow,displayCurrentMaxRow,currentRowSize,includeActiveBlock,activeLowRow,activeHighRow,curPocRow,curValRow,curVahRow,curMaxCount,a81Left,true)
+    a81Cur60 := f_a81_row(a81Cur60,60,a81Current,currentTpo,displayCurrentMinRow,displayCurrentMaxRow,currentRowSize,includeActiveBlock,activeLowRow,activeHighRow,curPocRow,curValRow,curVahRow,curMaxCount,a81Left,true)
+    a81Cur61 := f_a81_row(a81Cur61,61,a81Current,currentTpo,displayCurrentMinRow,displayCurrentMaxRow,currentRowSize,includeActiveBlock,activeLowRow,activeHighRow,curPocRow,curValRow,curVahRow,curMaxCount,a81Left,true)
+    a81Cur62 := f_a81_row(a81Cur62,62,a81Current,currentTpo,displayCurrentMinRow,displayCurrentMaxRow,currentRowSize,includeActiveBlock,activeLowRow,activeHighRow,curPocRow,curValRow,curVahRow,curMaxCount,a81Left,true)
+    a81Cur63 := f_a81_row(a81Cur63,63,a81Current,currentTpo,displayCurrentMinRow,displayCurrentMaxRow,currentRowSize,includeActiveBlock,activeLowRow,activeHighRow,curPocRow,curValRow,curVahRow,curMaxCount,a81Left,true)
+    a81Prev00 := f_a81_row(a81Prev00,0,a81Prior,previousTpo,previousMinRow,previousMaxRow,previousRowSize,false,int(na),int(na),prevPocRow,prevValRow,prevVahRow,prevMaxCount,a81PriorLeft,false)
+    a81Prev01 := f_a81_row(a81Prev01,1,a81Prior,previousTpo,previousMinRow,previousMaxRow,previousRowSize,false,int(na),int(na),prevPocRow,prevValRow,prevVahRow,prevMaxCount,a81PriorLeft,false)
+    a81Prev02 := f_a81_row(a81Prev02,2,a81Prior,previousTpo,previousMinRow,previousMaxRow,previousRowSize,false,int(na),int(na),prevPocRow,prevValRow,prevVahRow,prevMaxCount,a81PriorLeft,false)
+    a81Prev03 := f_a81_row(a81Prev03,3,a81Prior,previousTpo,previousMinRow,previousMaxRow,previousRowSize,false,int(na),int(na),prevPocRow,prevValRow,prevVahRow,prevMaxCount,a81PriorLeft,false)
+    a81Prev04 := f_a81_row(a81Prev04,4,a81Prior,previousTpo,previousMinRow,previousMaxRow,previousRowSize,false,int(na),int(na),prevPocRow,prevValRow,prevVahRow,prevMaxCount,a81PriorLeft,false)
+    a81Prev05 := f_a81_row(a81Prev05,5,a81Prior,previousTpo,previousMinRow,previousMaxRow,previousRowSize,false,int(na),int(na),prevPocRow,prevValRow,prevVahRow,prevMaxCount,a81PriorLeft,false)
+    a81Prev06 := f_a81_row(a81Prev06,6,a81Prior,previousTpo,previousMinRow,previousMaxRow,previousRowSize,false,int(na),int(na),prevPocRow,prevValRow,prevVahRow,prevMaxCount,a81PriorLeft,false)
+    a81Prev07 := f_a81_row(a81Prev07,7,a81Prior,previousTpo,previousMinRow,previousMaxRow,previousRowSize,false,int(na),int(na),prevPocRow,prevValRow,prevVahRow,prevMaxCount,a81PriorLeft,false)
+    a81Prev08 := f_a81_row(a81Prev08,8,a81Prior,previousTpo,previousMinRow,previousMaxRow,previousRowSize,false,int(na),int(na),prevPocRow,prevValRow,prevVahRow,prevMaxCount,a81PriorLeft,false)
+    a81Prev09 := f_a81_row(a81Prev09,9,a81Prior,previousTpo,previousMinRow,previousMaxRow,previousRowSize,false,int(na),int(na),prevPocRow,prevValRow,prevVahRow,prevMaxCount,a81PriorLeft,false)
+    a81Prev10 := f_a81_row(a81Prev10,10,a81Prior,previousTpo,previousMinRow,previousMaxRow,previousRowSize,false,int(na),int(na),prevPocRow,prevValRow,prevVahRow,prevMaxCount,a81PriorLeft,false)
+    a81Prev11 := f_a81_row(a81Prev11,11,a81Prior,previousTpo,previousMinRow,previousMaxRow,previousRowSize,false,int(na),int(na),prevPocRow,prevValRow,prevVahRow,prevMaxCount,a81PriorLeft,false)
+    a81Prev12 := f_a81_row(a81Prev12,12,a81Prior,previousTpo,previousMinRow,previousMaxRow,previousRowSize,false,int(na),int(na),prevPocRow,prevValRow,prevVahRow,prevMaxCount,a81PriorLeft,false)
+    a81Prev13 := f_a81_row(a81Prev13,13,a81Prior,previousTpo,previousMinRow,previousMaxRow,previousRowSize,false,int(na),int(na),prevPocRow,prevValRow,prevVahRow,prevMaxCount,a81PriorLeft,false)
+    a81Prev14 := f_a81_row(a81Prev14,14,a81Prior,previousTpo,previousMinRow,previousMaxRow,previousRowSize,false,int(na),int(na),prevPocRow,prevValRow,prevVahRow,prevMaxCount,a81PriorLeft,false)
+    a81Prev15 := f_a81_row(a81Prev15,15,a81Prior,previousTpo,previousMinRow,previousMaxRow,previousRowSize,false,int(na),int(na),prevPocRow,prevValRow,prevVahRow,prevMaxCount,a81PriorLeft,false)
+    a81Prev16 := f_a81_row(a81Prev16,16,a81Prior,previousTpo,previousMinRow,previousMaxRow,previousRowSize,false,int(na),int(na),prevPocRow,prevValRow,prevVahRow,prevMaxCount,a81PriorLeft,false)
+    a81Prev17 := f_a81_row(a81Prev17,17,a81Prior,previousTpo,previousMinRow,previousMaxRow,previousRowSize,false,int(na),int(na),prevPocRow,prevValRow,prevVahRow,prevMaxCount,a81PriorLeft,false)
+    a81Prev18 := f_a81_row(a81Prev18,18,a81Prior,previousTpo,previousMinRow,previousMaxRow,previousRowSize,false,int(na),int(na),prevPocRow,prevValRow,prevVahRow,prevMaxCount,a81PriorLeft,false)
+    a81Prev19 := f_a81_row(a81Prev19,19,a81Prior,previousTpo,previousMinRow,previousMaxRow,previousRowSize,false,int(na),int(na),prevPocRow,prevValRow,prevVahRow,prevMaxCount,a81PriorLeft,false)
+    a81Prev20 := f_a81_row(a81Prev20,20,a81Prior,previousTpo,previousMinRow,previousMaxRow,previousRowSize,false,int(na),int(na),prevPocRow,prevValRow,prevVahRow,prevMaxCount,a81PriorLeft,false)
+    a81Prev21 := f_a81_row(a81Prev21,21,a81Prior,previousTpo,previousMinRow,previousMaxRow,previousRowSize,false,int(na),int(na),prevPocRow,prevValRow,prevVahRow,prevMaxCount,a81PriorLeft,false)
+    a81Prev22 := f_a81_row(a81Prev22,22,a81Prior,previousTpo,previousMinRow,previousMaxRow,previousRowSize,false,int(na),int(na),prevPocRow,prevValRow,prevVahRow,prevMaxCount,a81PriorLeft,false)
+    a81Prev23 := f_a81_row(a81Prev23,23,a81Prior,previousTpo,previousMinRow,previousMaxRow,previousRowSize,false,int(na),int(na),prevPocRow,prevValRow,prevVahRow,prevMaxCount,a81PriorLeft,false)
+    a81Prev24 := f_a81_row(a81Prev24,24,a81Prior,previousTpo,previousMinRow,previousMaxRow,previousRowSize,false,int(na),int(na),prevPocRow,prevValRow,prevVahRow,prevMaxCount,a81PriorLeft,false)
+    a81Prev25 := f_a81_row(a81Prev25,25,a81Prior,previousTpo,previousMinRow,previousMaxRow,previousRowSize,false,int(na),int(na),prevPocRow,prevValRow,prevVahRow,prevMaxCount,a81PriorLeft,false)
+    a81Prev26 := f_a81_row(a81Prev26,26,a81Prior,previousTpo,previousMinRow,previousMaxRow,previousRowSize,false,int(na),int(na),prevPocRow,prevValRow,prevVahRow,prevMaxCount,a81PriorLeft,false)
+    a81Prev27 := f_a81_row(a81Prev27,27,a81Prior,previousTpo,previousMinRow,previousMaxRow,previousRowSize,false,int(na),int(na),prevPocRow,prevValRow,prevVahRow,prevMaxCount,a81PriorLeft,false)
+    a81Prev28 := f_a81_row(a81Prev28,28,a81Prior,previousTpo,previousMinRow,previousMaxRow,previousRowSize,false,int(na),int(na),prevPocRow,prevValRow,prevVahRow,prevMaxCount,a81PriorLeft,false)
+    a81Prev29 := f_a81_row(a81Prev29,29,a81Prior,previousTpo,previousMinRow,previousMaxRow,previousRowSize,false,int(na),int(na),prevPocRow,prevValRow,prevVahRow,prevMaxCount,a81PriorLeft,false)
+    a81Prev30 := f_a81_row(a81Prev30,30,a81Prior,previousTpo,previousMinRow,previousMaxRow,previousRowSize,false,int(na),int(na),prevPocRow,prevValRow,prevVahRow,prevMaxCount,a81PriorLeft,false)
+    a81Prev31 := f_a81_row(a81Prev31,31,a81Prior,previousTpo,previousMinRow,previousMaxRow,previousRowSize,false,int(na),int(na),prevPocRow,prevValRow,prevVahRow,prevMaxCount,a81PriorLeft,false)
+    a81Prev32 := f_a81_row(a81Prev32,32,a81Prior,previousTpo,previousMinRow,previousMaxRow,previousRowSize,false,int(na),int(na),prevPocRow,prevValRow,prevVahRow,prevMaxCount,a81PriorLeft,false)
+    a81Prev33 := f_a81_row(a81Prev33,33,a81Prior,previousTpo,previousMinRow,previousMaxRow,previousRowSize,false,int(na),int(na),prevPocRow,prevValRow,prevVahRow,prevMaxCount,a81PriorLeft,false)
+    a81Prev34 := f_a81_row(a81Prev34,34,a81Prior,previousTpo,previousMinRow,previousMaxRow,previousRowSize,false,int(na),int(na),prevPocRow,prevValRow,prevVahRow,prevMaxCount,a81PriorLeft,false)
+    a81Prev35 := f_a81_row(a81Prev35,35,a81Prior,previousTpo,previousMinRow,previousMaxRow,previousRowSize,false,int(na),int(na),prevPocRow,prevValRow,prevVahRow,prevMaxCount,a81PriorLeft,false)
+    a81Prev36 := f_a81_row(a81Prev36,36,a81Prior,previousTpo,previousMinRow,previousMaxRow,previousRowSize,false,int(na),int(na),prevPocRow,prevValRow,prevVahRow,prevMaxCount,a81PriorLeft,false)
+    a81Prev37 := f_a81_row(a81Prev37,37,a81Prior,previousTpo,previousMinRow,previousMaxRow,previousRowSize,false,int(na),int(na),prevPocRow,prevValRow,prevVahRow,prevMaxCount,a81PriorLeft,false)
+    a81Prev38 := f_a81_row(a81Prev38,38,a81Prior,previousTpo,previousMinRow,previousMaxRow,previousRowSize,false,int(na),int(na),prevPocRow,prevValRow,prevVahRow,prevMaxCount,a81PriorLeft,false)
+    a81Prev39 := f_a81_row(a81Prev39,39,a81Prior,previousTpo,previousMinRow,previousMaxRow,previousRowSize,false,int(na),int(na),prevPocRow,prevValRow,prevVahRow,prevMaxCount,a81PriorLeft,false)
+    a81Prev40 := f_a81_row(a81Prev40,40,a81Prior,previousTpo,previousMinRow,previousMaxRow,previousRowSize,false,int(na),int(na),prevPocRow,prevValRow,prevVahRow,prevMaxCount,a81PriorLeft,false)
+    a81Prev41 := f_a81_row(a81Prev41,41,a81Prior,previousTpo,previousMinRow,previousMaxRow,previousRowSize,false,int(na),int(na),prevPocRow,prevValRow,prevVahRow,prevMaxCount,a81PriorLeft,false)
+    a81Prev42 := f_a81_row(a81Prev42,42,a81Prior,previousTpo,previousMinRow,previousMaxRow,previousRowSize,false,int(na),int(na),prevPocRow,prevValRow,prevVahRow,prevMaxCount,a81PriorLeft,false)
+    a81Prev43 := f_a81_row(a81Prev43,43,a81Prior,previousTpo,previousMinRow,previousMaxRow,previousRowSize,false,int(na),int(na),prevPocRow,prevValRow,prevVahRow,prevMaxCount,a81PriorLeft,false)
+    a81Prev44 := f_a81_row(a81Prev44,44,a81Prior,previousTpo,previousMinRow,previousMaxRow,previousRowSize,false,int(na),int(na),prevPocRow,prevValRow,prevVahRow,prevMaxCount,a81PriorLeft,false)
+    a81Prev45 := f_a81_row(a81Prev45,45,a81Prior,previousTpo,previousMinRow,previousMaxRow,previousRowSize,false,int(na),int(na),prevPocRow,prevValRow,prevVahRow,prevMaxCount,a81PriorLeft,false)
+    a81Prev46 := f_a81_row(a81Prev46,46,a81Prior,previousTpo,previousMinRow,previousMaxRow,previousRowSize,false,int(na),int(na),prevPocRow,prevValRow,prevVahRow,prevMaxCount,a81PriorLeft,false)
+    a81Prev47 := f_a81_row(a81Prev47,47,a81Prior,previousTpo,previousMinRow,previousMaxRow,previousRowSize,false,int(na),int(na),prevPocRow,prevValRow,prevVahRow,prevMaxCount,a81PriorLeft,false)
+    a81Prev48 := f_a81_row(a81Prev48,48,a81Prior,previousTpo,previousMinRow,previousMaxRow,previousRowSize,false,int(na),int(na),prevPocRow,prevValRow,prevVahRow,prevMaxCount,a81PriorLeft,false)
+    a81Prev49 := f_a81_row(a81Prev49,49,a81Prior,previousTpo,previousMinRow,previousMaxRow,previousRowSize,false,int(na),int(na),prevPocRow,prevValRow,prevVahRow,prevMaxCount,a81PriorLeft,false)
+    a81Prev50 := f_a81_row(a81Prev50,50,a81Prior,previousTpo,previousMinRow,previousMaxRow,previousRowSize,false,int(na),int(na),prevPocRow,prevValRow,prevVahRow,prevMaxCount,a81PriorLeft,false)
+    a81Prev51 := f_a81_row(a81Prev51,51,a81Prior,previousTpo,previousMinRow,previousMaxRow,previousRowSize,false,int(na),int(na),prevPocRow,prevValRow,prevVahRow,prevMaxCount,a81PriorLeft,false)
+    a81Prev52 := f_a81_row(a81Prev52,52,a81Prior,previousTpo,previousMinRow,previousMaxRow,previousRowSize,false,int(na),int(na),prevPocRow,prevValRow,prevVahRow,prevMaxCount,a81PriorLeft,false)
+    a81Prev53 := f_a81_row(a81Prev53,53,a81Prior,previousTpo,previousMinRow,previousMaxRow,previousRowSize,false,int(na),int(na),prevPocRow,prevValRow,prevVahRow,prevMaxCount,a81PriorLeft,false)
+    a81Prev54 := f_a81_row(a81Prev54,54,a81Prior,previousTpo,previousMinRow,previousMaxRow,previousRowSize,false,int(na),int(na),prevPocRow,prevValRow,prevVahRow,prevMaxCount,a81PriorLeft,false)
+    a81Prev55 := f_a81_row(a81Prev55,55,a81Prior,previousTpo,previousMinRow,previousMaxRow,previousRowSize,false,int(na),int(na),prevPocRow,prevValRow,prevVahRow,prevMaxCount,a81PriorLeft,false)
+    a81Prev56 := f_a81_row(a81Prev56,56,a81Prior,previousTpo,previousMinRow,previousMaxRow,previousRowSize,false,int(na),int(na),prevPocRow,prevValRow,prevVahRow,prevMaxCount,a81PriorLeft,false)
+    a81Prev57 := f_a81_row(a81Prev57,57,a81Prior,previousTpo,previousMinRow,previousMaxRow,previousRowSize,false,int(na),int(na),prevPocRow,prevValRow,prevVahRow,prevMaxCount,a81PriorLeft,false)
+    a81Prev58 := f_a81_row(a81Prev58,58,a81Prior,previousTpo,previousMinRow,previousMaxRow,previousRowSize,false,int(na),int(na),prevPocRow,prevValRow,prevVahRow,prevMaxCount,a81PriorLeft,false)
+    a81Prev59 := f_a81_row(a81Prev59,59,a81Prior,previousTpo,previousMinRow,previousMaxRow,previousRowSize,false,int(na),int(na),prevPocRow,prevValRow,prevVahRow,prevMaxCount,a81PriorLeft,false)
+    a81Prev60 := f_a81_row(a81Prev60,60,a81Prior,previousTpo,previousMinRow,previousMaxRow,previousRowSize,false,int(na),int(na),prevPocRow,prevValRow,prevVahRow,prevMaxCount,a81PriorLeft,false)
+    a81Prev61 := f_a81_row(a81Prev61,61,a81Prior,previousTpo,previousMinRow,previousMaxRow,previousRowSize,false,int(na),int(na),prevPocRow,prevValRow,prevVahRow,prevMaxCount,a81PriorLeft,false)
+    a81Prev62 := f_a81_row(a81Prev62,62,a81Prior,previousTpo,previousMinRow,previousMaxRow,previousRowSize,false,int(na),int(na),prevPocRow,prevValRow,prevVahRow,prevMaxCount,a81PriorLeft,false)
+    a81Prev63 := f_a81_row(a81Prev63,63,a81Prior,previousTpo,previousMinRow,previousMaxRow,previousRowSize,false,int(na),int(na),prevPocRow,prevValRow,prevVahRow,prevMaxCount,a81PriorLeft,false)
+    a81CurrentName := f_a81_name(a81CurrentName,a81Current and showProfileNames,a81Left,curProfileHigh+currentRowSize,"CURRENT TPO")
+    a81PriorName := f_a81_name(a81PriorName,a81Prior and showProfileNames,a81PriorLeft,prevProfileHigh+previousRowSize,"PRIOR TPO")

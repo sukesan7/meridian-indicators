@@ -4,6 +4,15 @@ All notable repository and public-script changes are recorded here.
 
 ## [Unreleased]
 
+- A8.1: restore a price-aligned TPO histogram using bounded independent box handles; retain the compatibility table and legacy renderer. Simplify Options Context guides and HUD, brighten RVOL, and add Options Levels opening-range extensions and muted green/red bands and zones.
+
+- A8/A9: unified muted Futures and brighter Options presentation; compact dashboards and optional technical details; independent profile labels and a current/prior value summary.
+- Options Levels: visible daily VWAP ±1σ/±2σ, separate first-five-minute range display and conservative Monday-anchored regular-session Weekly VWAP. Existing analytical OR duration and reaction scoring are unchanged.
+- Options Context: optional HUD scores and threshold guides; static cross-platform alert messages instead of unsupported placeholders.
+- Futures Setups is experimental; the Research build and candidate diagnostics are development-only.
+- Organized native source under `src/typescript/`, retained public Pine paths, archived phase reports and superseded diagnostics, updated manifests and documentation. Hosted/live validation remains pending.
+
+
 - A7 audit: reduce repeated setup objectives, pivot pruning and nominal RTH baseline storage; harden invalid profile/outcome data, native session references, confluence and interaction episodes; add regression tests and audit notes. Platform validation pending.
 
 - A6.1 preview: bounded request and chart history, performance presets, immutable zone authority cache, HTF readiness and candidate-accounting diagnostics.

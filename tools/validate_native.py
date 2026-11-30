@@ -30,7 +30,7 @@ def validate(root: Path) -> list[str]:
 
     try:
         pine = read('manifest.json')
-        native = read('src/vela/manifest.json')
+        native = read('src/typescript/manifest.json')
         package = read('package.json')
         lock = read('package-lock.json')
         catalog = {i['id']: i for i in pine['indicators']}
@@ -39,7 +39,7 @@ def validate(root: Path) -> list[str]:
         require(lock['packages']['node_modules/@luxalgo/vela']['version'] == native['target_sdk_version'], 'SDK version differs from lockfile')
         require(lock['packages']['']['dependencies'] == package['dependencies'], 'Root lockfile dependency declarations differ')
         require(lock['packages']['']['devDependencies'] == package['devDependencies'], 'Root lockfile devDependencies differ; regenerate lockfile')
-        registration = source('src/vela/' + native['registration'], '.ts')
+        registration = source('src/typescript/' + native['registration'], '.ts')
         require(registration is not None, 'Missing native registration entry point')
         entry = registration.read_text(encoding='utf-8') if registration else ''
         seen, native_ids, paths = set(), set(), set()
@@ -66,7 +66,7 @@ def validate(root: Path) -> list[str]:
             require(p is not None, f'Invalid native source: {key}: {path}')
             if pine_entry:
                 require(pine_entry.get('vela_source') == path, f'Pine/native source mismatch: {key}')
-                require(Path(pine_entry['source']).parent == Path(path).parent, f'Pine and native sources are not colocated: {key}')
+                require(Path(path).parts[:2] == ('src', 'typescript'), f'Native source outside TypeScript tree: {key}')
             if p:
                 content = p.read_text(encoding='utf-8')
                 require('SPDX-License-Identifier: MPL-2.0' in content, f'Missing license header: {path}')
@@ -75,7 +75,7 @@ def validate(root: Path) -> list[str]:
                 require(bool(re.search(r"['\"][^'\"]*/" + re.escape(module) + r"(?:\.js)?['\"]", entry)), f'Entry point does not import native module: {key}')
         require(set(catalog) <= seen, 'Some Pine indicators are absent from native catalog')
         for market in ('futures', 'options'):
-            for p in (root / 'src' / market).glob('meridian-*.ts'):
+            for p in (root / 'src' / 'typescript' / market).glob('meridian-*.ts'):
                 require(p.relative_to(root).as_posix() in paths, f'Unlisted native entry point: {p.name}')
     except (OSError, ValueError, KeyError, TypeError, AttributeError) as exc:
         errors.append(f'Cannot validate native manifest: {exc}')

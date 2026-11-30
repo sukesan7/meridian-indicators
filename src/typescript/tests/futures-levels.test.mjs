@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MPL-2.0
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { futuresLevels, clusterPrices, KEYS } from '../../../dist/vela/core/futures-levels.js';
-import { futuresFixtureBars } from '../../../dist/vela/core/futures-fixtures.js';
+import { futuresLevels, clusterPrices, KEYS } from '../../../dist/typescript/core/futures-levels.js';
+import { futuresFixtureBars } from '../../../dist/typescript/core/futures-fixtures.js';
 const b=(t,p=100,v=10)=>({time:Date.parse(t),open:p,high:p+1,low:p-1,close:p,volume:v});
 const rth=(date,base=100,minutes=5)=>Array.from({length:390/minutes},(_,i)=>b(new Date(Date.parse(date+'T14:30Z')+i*minutes*60000).toISOString(),base+i));
 const full=(date,base=100,minutes=5)=>Array.from({length:1380/minutes},(_,i)=>b(new Date(Date.parse(date+'T23:00Z')-86400000+i*minutes*60000).toISOString(),base+i));

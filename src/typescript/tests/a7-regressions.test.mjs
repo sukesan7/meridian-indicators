@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MPL-2.0
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { futuresLevels, clusterPrices, KEYS } from '../../../dist/vela/core/futures-levels.js';
-import { sessionLevels } from '../../../dist/vela/core/session-levels.js';
-import { nominalFuturesTradingDate, nominalFuturesTradingDateFromClock, newYorkClock } from '../../../dist/vela/core/market-data.js';
+import { futuresLevels, clusterPrices, KEYS } from '../../../dist/typescript/core/futures-levels.js';
+import { sessionLevels } from '../../../dist/typescript/core/session-levels.js';
+import { nominalFuturesTradingDate, nominalFuturesTradingDateFromClock, newYorkClock } from '../../../dist/typescript/core/market-data.js';
 const b=(t,p=100)=>({time:typeof t==='number'?t:Date.parse(t),open:p,high:p+1,low:p-1,close:p,volume:10});
 const rth=(d,n=78)=>Array.from({length:n},(_,i)=>b(Date.parse(d+'T14:30Z')+i*300000,100+i));
 const last=(bars,o={})=>futuresLevels(bars,o).frames.at(-1);

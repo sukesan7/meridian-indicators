@@ -13,14 +13,14 @@ See the [Vela Pine editor documentation](https://docs.luxalgo.com/platform/chart
 
 ## Native indicator availability
 
-The Pine v6 indicators remain available for TradingView and for testing in the Vela Pine editor. Futures Levels now has a dedicated native calculation engine; Options Levels retains its regular-session reference preview. See [Futures Levels native guide](./futures-levels-vela.md) for feature coverage and limitations. Pine parity remains unverified.
+The Pine v6 indicators remain available for TradingView and for testing in the Vela Pine editor. Futures Levels now has a dedicated native calculation engine; Options Levels retains its regular-session reference preview. See [Futures Levels native guide](./development/futures-levels-vela.md) for feature coverage and limitations. Pine parity remains unverified.
 
 | Family | Implemented in TypeScript | Still required |
 |---|---|---|
 | Futures Levels | Nominal full/RTH/overnight sessions, OR/IB, anchored VWAP, chart-derived prior day/week, Fibonacci, confluence, confirmed interactions | Exchange calendar and native prior-period feeds, full drawings/HUD/alerts, replay and Pine parity |
 | Options Levels | RTH open, confirmed OR, RTH VWAP, optional bands, prior complete RTH | Premarket, prior week, daily ATR, pivots, gaps, event VWAP, candidate scoring, clustering, hysteresis, zone states, HUD and alerts |
 | Futures Context | Not ported | Same-time RVOL, trend/regime, realized volatility, multi-peer residuals and correlation quality |
-| Options Context | Not ported | Local and confirmed HTF scores, same-time RVOL, confidence and bias; replace TradingView/ta/12 explicitly |
+| Options Context | Not ported | Local and confirmed HTF scores, same-time RVOL, confidence and bias; local RVOL baseline (no external Pine library) |
 | Futures Profile | Not ported | TPO rows, value area, IB statistics, auction state, renderer; distinguish estimated volume from actual volume-at-price |
 | Futures Setups / Research | Not ported | Confirmed multi-timeframe zones, causal events, gates, risk geometry, lifecycle, common research/daily engine |
 
@@ -36,11 +36,11 @@ npm test
 npm run typecheck
 ```
 
-Use Node 22.12+ (Node 22 recommended). The root lockfile pins the dependency versions. In a host bundler, import the market indicator files and shared `src/vela` source and ensure the host resolves the same version of `@luxalgo/vela` as the adapter. Register before constructing the chart:
+Use Node 22.12+ (Node 22 recommended). The root lockfile pins the dependency versions. In a host bundler, import the market indicator files and shared `src/typescript` source and ensure the host resolves the same version of `@luxalgo/vela` as the adapter. Register before constructing the chart:
 
 ```ts
 import { Vela } from '@luxalgo/vela';
-import { registerMeridianIndicators, FUTURES_LEVELS } from './src/vela/register';
+import { registerMeridianIndicators, FUTURES_LEVELS } from './src/typescript/register';
 import type { OHLCV } from '@luxalgo/vela';
 
 export function mount(bars: OHLCV[]) {
@@ -59,7 +59,7 @@ References: [Vela installation](https://docs.luxalgo.com/vela/user/installation)
 
 ## Session and data contract
 
-The following original preview rules describe Options Levels. For Futures Levels, see the [native guide](./futures-levels-vela.md).
+The following original preview rules describe Options Levels. For Futures Levels, see the [native guide](./development/futures-levels-vela.md).
 
 - Use standard 1-, 5- or 15-minute candles; set the preview's Chart minutes to match. No synthetic candles, daily bars or non-time-based charts.
 - New York weekday RTH is fixed to 09:30–16:00 local time, with DST handled by IANA timezone. Exchange calendars, special sessions, holidays and early closes are not integrated. A holiday with no bars has no output; a shortened session cannot be used as a complete prior reference.
@@ -70,7 +70,7 @@ The following original preview rules describe Options Levels. For Futures Levels
 
 ## Tests and release gates
 
-Use the [development playground](./vela-development.md) for deterministic browser smoke tests. The native catalog checker is `python tools/validate_native.py`.
+Use the [development playground](./development/vela-development.md) for deterministic browser smoke tests. The native catalog checker is `python tools/validate_native.py`.
 
 `npm test` compiles the pure calculation core and runs the included deterministic Node tests. It does not exercise Vela. `npm run typecheck` requires the installed SDK. The original repository's Python validation should also run after applying this overlay:
 
@@ -86,4 +86,4 @@ Before calling either native port stable: compile against pinned Vela, mount and
 
 Separate market data, session calendars, time-series math, analytical models, and Vela rendering. Preserve raw inputs and confirmed-versus-developing state. Add provider-specific adapters for multi-symbol series and true order-flow data only when entitled. Reuse the pure models for research and replay. Keep Futures Setups daily/research as presentation modes over a single qualification model.
 
-Pine paths and versions remain unchanged. Native readiness is tracked in the [Vela manifest](../src/vela/manifest.json) separately from the [Pine manifest](../manifest.json).
+Pine paths and versions remain unchanged. Native readiness is tracked in the [Vela manifest](../src/typescript/manifest.json) separately from the [Pine manifest](../manifest.json).
