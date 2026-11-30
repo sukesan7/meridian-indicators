@@ -1083,13 +1083,12 @@ if barstate.isconfirmed and (usePivots or useEqualHighLow) and not na(normalizat
     pivots.push(PivotRecord.new(confirmedPivotLow, 1, bar_index - pivotRightBars, bar_index, baseWeight, originImpulse, originVolume))
     newPivotAdded := true
 
-int pivotIndex = 0
-while pivotIndex < pivots.size()
-    PivotRecord pivot = pivots.get(pivotIndex)
+while pivots.size() > 0
+    PivotRecord pivot = pivots.get(0)
     if bar_index - pivot.pivotBar > pivotMaxAgeBars
-        pivots.remove(pivotIndex)
+        pivots.shift()
     else
-        pivotIndex += 1
+        break
 while pivots.size() > maxPivotRecords
     pivots.shift()
 

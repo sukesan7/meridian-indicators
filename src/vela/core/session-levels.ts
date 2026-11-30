@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 // Experimental subset of Meridian Levels; no reaction-zone or signal logic.
-import { type Bar, isValidBar, isIntradayMinutes, newYorkClock, RTH_OPEN as OPEN, RTH_CLOSE as CLOSE } from './market-data.js';
+import { type Bar, isValidBar, isIntradayMinutes, newYorkClock, previousNominalWeekday, RTH_OPEN as OPEN, RTH_CLOSE as CLOSE } from './market-data.js';
 export type { Bar } from './market-data.js';
 export type Level = 'open' | 'orHigh' | 'orLow' | 'ibHigh' | 'ibLow' |
   'vwap' | 'upper1' | 'lower1' | 'upper2' | 'lower2' | 'priorHigh' | 'priorLow' | 'priorClose';
@@ -15,7 +15,8 @@ interface Session {
 }
 /** A pure chronological calculation. Last bar may be forming; only earlier bars
  * contribute to confirmed OR/IB and prior-session levels. VWAP is developing.
- * Fixed US regular hours; incomplete and shortened sessions are not prior references.
+ * Fixed US regular hours; incomplete, shortened or missing nominal weekdays
+ * are not prior references. No exchange holiday calendar is inferred.
  */
 export function sessionLevels(bars: readonly Bar[], minutes: number): Levels[] {
   if (!isIntradayMinutes(minutes)) throw new RangeError('Use 1, 5 or 15 minute bars');
@@ -29,7 +30,7 @@ export function sessionLevels(bars: readonly Bar[], minutes: number): Levels[] {
     const out = empty();
     if (c.weekday === 'Sat' || c.weekday === 'Sun' || m < OPEN || m >= CLOSE) return out;
     if (!s || s.date !== c.date) {
-      prior = s?.contiguous && s.next === CLOSE ? { high: s.high, low: s.low, close: s.close } : undefined;
+      prior = s?.contiguous && s.next === CLOSE && s.date === previousNominalWeekday(c.date) ? { high: s.high, low: s.low, close: s.close } : undefined;
       s = { date: c.date, next: OPEN, contiguous: true, volumeOK: true, open: b.open,
         high: -Infinity, low: Infinity, close: b.close, orHigh: -Infinity, orLow: Infinity,
         ibHigh: -Infinity, ibLow: Infinity, weight: 0, mean: 0, m2: 0 };

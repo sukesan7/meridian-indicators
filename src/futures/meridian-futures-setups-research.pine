@@ -689,17 +689,22 @@ f_nearest_pool_objective(int directionValue, float entryPriceValue) =>
                     bestPrice := poolValue.price
     bestPrice
 
+f_a7_objective_min(float best, int directionValue, float entryPriceValue, float levelValue) =>
+    float distance = directionValue == DIR_BULL ? levelValue - entryPriceValue : entryPriceValue - levelValue
+    not na(distance) and distance > 0 and (na(best) or distance < best) ? distance : best
+
 f_objective_distance(int directionValue, float entryPriceValue, float pdhValue, float pdlValue, float pwhValue, float pwlValue, float onhValue, float onlValue, float orhValue, float orlValue, float supportPoolValue, float resistancePoolValue) =>
     float result = na
     float poolObjective = directionValue == DIR_BULL ? resistancePoolValue : supportPoolValue
-    float[] references = array.from(pdhValue, pdlValue, pwhValue, pwlValue, onhValue, onlValue, orhValue, orlValue, poolObjective)
-    for i = 0 to array.size(references) - 1
-        float levelValue = array.get(references, i)
-        if not na(levelValue)
-            bool valid = directionValue == DIR_BULL ? levelValue > entryPriceValue : levelValue < entryPriceValue
-            float distance = math.abs(levelValue - entryPriceValue)
-            if valid and (na(result) or distance < result)
-                result := distance
+    result := f_a7_objective_min(result, directionValue, entryPriceValue, pdhValue)
+    result := f_a7_objective_min(result, directionValue, entryPriceValue, pdlValue)
+    result := f_a7_objective_min(result, directionValue, entryPriceValue, pwhValue)
+    result := f_a7_objective_min(result, directionValue, entryPriceValue, pwlValue)
+    result := f_a7_objective_min(result, directionValue, entryPriceValue, onhValue)
+    result := f_a7_objective_min(result, directionValue, entryPriceValue, onlValue)
+    result := f_a7_objective_min(result, directionValue, entryPriceValue, orhValue)
+    result := f_a7_objective_min(result, directionValue, entryPriceValue, orlValue)
+    result := f_a7_objective_min(result, directionValue, entryPriceValue, poolObjective)
     result
 
 f_auto_max_stop_ticks() =>
@@ -1305,7 +1310,11 @@ float bestStop = na
 float bestRisk = na
 float bestObjectivePrice = na
 
-int a6ActiveAtStart = f_active_trade_count()
+int a6ActiveAtStart = engineSupported and a6ModelWindow and barstate.isconfirmed ? f_active_trade_count() : 0
+bool a7BullPoolReady = false
+bool a7BearPoolReady = false
+float a7BullPoolObjective = na
+float a7BearPoolObjective = na
 if engineSupported and a6ModelWindow and barstate.isconfirmed and array.size(zones) > 0
     for i = array.size(zones) - 1 to 0
         Zone zoneValue = array.get(zones, i)
@@ -1367,10 +1376,17 @@ if engineSupported and a6ModelWindow and barstate.isconfirmed and array.size(zon
                         float stopValue = zoneValue.direction == DIR_BULL ? zoneValue.bottom - stopBufferTicks * syminfo.mintick : zoneValue.top + stopBufferTicks * syminfo.mintick
                         bool stopGate = f_stop_valid(zoneValue.direction, close, stopValue, atr)
                         float riskValue = math.abs(close - stopValue)
-                        float nearestPoolObjective = entryTrigger and usePoolsAsObjectives ? f_nearest_pool_objective(zoneValue.direction, close) : na
+                        if entryTrigger and usePoolsAsObjectives
+                            if zoneValue.direction == DIR_BULL and not a7BullPoolReady
+                                a7BullPoolObjective := f_nearest_pool_objective(DIR_BULL, close)
+                                a7BullPoolReady := true
+                            else if zoneValue.direction == DIR_BEAR and not a7BearPoolReady
+                                a7BearPoolObjective := f_nearest_pool_objective(DIR_BEAR, close)
+                                a7BearPoolReady := true
+                        float nearestPoolObjective = entryTrigger and usePoolsAsObjectives ? (zoneValue.direction == DIR_BULL ? a7BullPoolObjective : a7BearPoolObjective) : na
                         float objectiveSupportPool = zoneValue.direction == DIR_BEAR ? nearestPoolObjective : na
                         float objectiveResistancePool = zoneValue.direction == DIR_BULL ? nearestPoolObjective : na
-                        float objectiveDistance = f_objective_distance(zoneValue.direction, close, pdh, pdl, pwh, pwl, overnightHigh, overnightLow, openingRangeHigh, openingRangeLow, objectiveSupportPool, objectiveResistancePool)
+                        float objectiveDistance = intersects ? f_objective_distance(zoneValue.direction, close, pdh, pdl, pwh, pwl, overnightHigh, overnightLow, openingRangeHigh, openingRangeLow, objectiveSupportPool, objectiveResistancePool) : na
                         bool objectiveGate = riskValue > 0 and (not a6RequireObjective or not na(objectiveDistance)) and (minimumObjectiveR <= 0 or na(objectiveDistance) or objectiveDistance / riskValue >= minimumObjectiveR)
                         bool scoreGate = scoreValue >= minimumScore and categoryValue >= minimumCategories
                         bool liveQualified = engineSupported and a6SignalWindow and inSignalWindow and not na(atr) and atr > 0 and entryTrigger and touchGate and structureGate and displacementGate and (not a6RequireChain or a6Chain) and a6Coverage >= a6MinRegimeCoverage and cooldownGate and legGate and stopGate and objectiveGate and scoreGate and a6ActiveAtStart < maximumActiveTrades
@@ -1418,7 +1434,7 @@ if engineSupported and a6ModelWindow and barstate.isconfirmed and array.size(zon
                             bestRisk := riskValue
                             bestObjectivePrice := na(objectiveDistance) ? na : (zoneValue.direction == DIR_BULL ? close + objectiveDistance : close - objectiveDistance)
 
-if barstate.isconfirmed and not na(bestZoneIndex) and f_active_trade_count() < maximumActiveTrades
+if barstate.isconfirmed and not na(bestZoneIndex) and a6ActiveAtStart < maximumActiveTrades
     Zone sourceZone = array.get(zones, bestZoneIndex)
     int entryTimeValue = time_close
     int plannedEnd = entryTimeValue + int(math.floor(tradeDurationMinutes / chartMinutes)) * chartMinutes * 60000
@@ -1522,7 +1538,7 @@ if barstate.isconfirmed and array.size(trades) > 0
         if tradeValue.state == T_ACTIVE and bar_index > tradeValue.entryBar
             float a6Risk = math.abs(tradeValue.entryPrice - tradeValue.stopPrice)
             bool a6Long = tradeValue.direction == DIR_BULL
-            bool a6Gap = na(time_close[1]) or time != time_close[1] or time_close > tradeValue.plannedEndTime or na(open) or na(high) or na(low) or na(close)
+            bool a6Gap = na(time_close[1]) or na(time_close) or time != time_close[1] or time_close - time != chartMinutes * 60000 or time_close > tradeValue.plannedEndTime or na(open) or na(high) or na(low) or na(close) or high < math.max(open, close) or low > math.min(open, close)
             bool a6OpenStop = a6Long ? open <= tradeValue.stopPrice : open >= tradeValue.stopPrice
             bool a6OpenTarget = a6Long ? open >= tradeValue.target2 : open <= tradeValue.target2
             bool stopHit = a6Long ? low <= tradeValue.stopPrice : high >= tradeValue.stopPrice
@@ -1533,7 +1549,7 @@ if barstate.isconfirmed and array.size(trades) > 0
             string a6Outcome = ""
             if a6Gap or a6Risk <= 0
                 tradeValue.state := T_CENSORED
-                tradeValue.terminalTime := time_close[1]
+                tradeValue.terminalTime := math.max(tradeValue.entryTime, nz(time_close[1], tradeValue.entryTime))
                 a6Censored += 1
                 a6Outcome := "GAP / CENSORED"
             else if a6OpenStop or (stopHit and not a6OpenTarget)

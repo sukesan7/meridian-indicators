@@ -4,6 +4,8 @@ All notable repository and public-script changes are recorded here.
 
 ## [Unreleased]
 
+- A7 audit: reduce repeated setup objectives, pivot pruning and nominal RTH baseline storage; harden invalid profile/outcome data, native session references, confluence and interaction episodes; add regression tests and audit notes. Platform validation pending.
+
 - A6.1 preview: bounded request and chart history, performance presets, immutable zone authority cache, HTF readiness and candidate-accounting diagnostics.
 
 - A6 preview: causal setup qualification, bounded evaluation, confirmed HTF coverage, conservative modeled outcomes and compatible rendering.

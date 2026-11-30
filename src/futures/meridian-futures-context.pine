@@ -236,8 +236,10 @@ int timeframeMilliseconds = supportedTimeframe ? int(timeframeSeconds * 1000.0) 
 int rthStartTimestamp = timestamp(sessionTimezone, localYear, localMonth, localDay, rthOpenHour, rthOpenMinute)
 int rthEndTimestamp = aShortenedDay ? aEarlyTs : timestamp(sessionTimezone, localYear, localMonth, localDay, rthCloseHour, rthCloseMinute)
 const int MAX_RTH_SLOTS = 500
+bool a7NominalRth = sessionTimezone == "America/New_York" and rthOpenHour == 9 and rthOpenMinute == 30 and rthCloseHour == 16 and rthCloseMinute == 0
+int a7SlotCapacity = a7NominalRth and supportedTimeframe ? math.min(MAX_RTH_SLOTS, int(math.ceil(390.0 / timeframeMinutes))) : MAX_RTH_SLOTS
 int expectedRthSlots = supportedTimeframe and rthEndTimestamp > rthStartTimestamp and (rthEndTimestamp - rthStartTimestamp) % timeframeMilliseconds == 0 ? int((rthEndTimestamp - rthStartTimestamp) / timeframeMilliseconds) : 0
-bool alignedSession = expectedRthSlots > 0 and expectedRthSlots <= MAX_RTH_SLOTS
+bool alignedSession = expectedRthSlots > 0 and expectedRthSlots <= a7SlotCapacity
 bool validOhlc = not na(open) and not na(high) and not na(low) and not na(close) and high >= math.max(open, close) and low <= math.min(open, close)
 int currentSlot = inRTH and alignedSession and time >= rthStartTimestamp and time_close <= rthEndTimestamp and time_close - time == timeframeMilliseconds and (time - rthStartTimestamp) % timeframeMilliseconds == 0 ? int((time - rthStartTimestamp) / timeframeMilliseconds) : -1
 bool validSlot = currentSlot >= 0 and currentSlot < expectedRthSlots and validOhlc
@@ -261,18 +263,18 @@ else if inRTH
     rthLow := sessionPriceValid ? math.min(rthLow[1], low) : na
     sessionCumulativeVolume := sessionVolumeValid ? sessionCumulativeVolume[1] + volume : na
 float developingRange = inRTH and sessionPriceValid ? rthHigh - rthLow : na
-var float[] slotVolumeHistory = array.new_float(MAX_RTH_SLOTS * baselineSessions, na)
-var float[] slotCumHistory = array.new_float(MAX_RTH_SLOTS * baselineSessions, na)
-var float[] slotRangeHistory = array.new_float(MAX_RTH_SLOTS * baselineSessions, na)
-var float[] slotVolumeSums = array.new_float(MAX_RTH_SLOTS, 0.0)
-var float[] slotCumSums = array.new_float(MAX_RTH_SLOTS, 0.0)
-var float[] slotRangeSums = array.new_float(MAX_RTH_SLOTS, 0.0)
-var int[] slotSampleCounts = array.new_int(MAX_RTH_SLOTS, 0)
-var int[] slotWriteIndices = array.new_int(MAX_RTH_SLOTS, 0)
-var int[] slotLastCommittedDay = array.new_int(MAX_RTH_SLOTS, -1)
-var float[] pendingSessionVolumes = array.new_float(MAX_RTH_SLOTS, na)
-var float[] pendingSessionCums = array.new_float(MAX_RTH_SLOTS, na)
-var float[] pendingSessionRanges = array.new_float(MAX_RTH_SLOTS, na)
+var float[] slotVolumeHistory = array.new_float(a7SlotCapacity * baselineSessions, na)
+var float[] slotCumHistory = array.new_float(a7SlotCapacity * baselineSessions, na)
+var float[] slotRangeHistory = array.new_float(a7SlotCapacity * baselineSessions, na)
+var float[] slotVolumeSums = array.new_float(a7SlotCapacity, 0.0)
+var float[] slotCumSums = array.new_float(a7SlotCapacity, 0.0)
+var float[] slotRangeSums = array.new_float(a7SlotCapacity, 0.0)
+var int[] slotSampleCounts = array.new_int(a7SlotCapacity, 0)
+var int[] slotWriteIndices = array.new_int(a7SlotCapacity, 0)
+var int[] slotLastCommittedDay = array.new_int(a7SlotCapacity, -1)
+var float[] pendingSessionVolumes = array.new_float(a7SlotCapacity, na)
+var float[] pendingSessionCums = array.new_float(a7SlotCapacity, na)
+var float[] pendingSessionRanges = array.new_float(a7SlotCapacity, na)
 var int pendingLastSlot = -1
 var int pendingDay = -1
 var int aPendingSlots = 0
@@ -390,12 +392,10 @@ float realizedVolZ = f_zscore(realizedVolatility, realizedVolZLength)
 float vwapSlopeAtrValue = inRTH and validSlot and currentSlot >= vwapSlopeLookback and not na(atr) and atr > 0.0 ? ((rthVwap - rthVwap[vwapSlopeLookback]) / math.max(float(vwapSlopeLookback), 1.0)) / atr : na
 bool rawVwapCross = ta.cross(close, rthVwap)
 float vwapCrossSeries = inRTH and inRTH[1] and not newRTH and rawVwapCross ? 1.0 : 0.0
-float vwapCrossCount = na
-if inRTH and sessionPriceValid and currentSlot >= 0
-    float crossSum = 0.0
-    for i = 0 to math.min(currentSlot, vwapCrossLookback - 1)
-        crossSum += vwapCrossSeries[i]
-    vwapCrossCount := crossSum
+var float a7CrossPrefix = na
+bool a7CrossValid = inRTH and sessionPriceValid and currentSlot >= 0
+a7CrossPrefix := a7CrossValid ? (newRTH ? vwapCrossSeries : a7CrossPrefix[1] + vwapCrossSeries) : na
+float vwapCrossCount = a7CrossValid ? (currentSlot < vwapCrossLookback ? a7CrossPrefix : a7CrossPrefix - a7CrossPrefix[vwapCrossLookback]) : na
 
 bool vwapRotating = inRTH and not na(vwapZ) and math.abs(vwapZ) <= vwapRotationZ and vwapCrossCount >= rotationCrossTarget
 string vwapState = not inRTH or na(rthVwap) ? "Inactive" :

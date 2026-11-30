@@ -148,7 +148,8 @@ if process
         sessionSell := 0.0
         sessionBuyRuns := 0
         sessionSellRuns := 0
-    bool timingOk = time == lastEnd and not na(time_close) and time_close > time and time_close <= endTs
+    int a7BarMs = int(timeframe.in_seconds() * 1000.0)
+    bool timingOk = time == lastEnd and not na(time_close) and a7BarMs > 0 and time_close - time == a7BarMs and (time - startTs) % a7BarMs == 0 and time_close <= endTs
     if not timingOk and firstFailure == 0
         firstFailure := observed+missing+blocked == 0 ? 10 : 11
     coverage := coverage and timingOk

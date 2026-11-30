@@ -656,31 +656,32 @@ if a5Process and not na(currentRowSize)
             ibVolumeHistory.shift()
         currentIbRecorded := true
 
-    if activeBlockId < 0
-        activeBlockId := currentBlockId
-        activeBlockHigh := high
-        activeBlockLow := low
-    else if currentBlockId != activeBlockId
-        int completedLowRow = int(math.floor(activeBlockLow / currentRowSize))
-        int completedHighRow = int(math.floor(activeBlockHigh / currentRowSize))
-        [newMinRow, newMaxRow, blockOverflow] = f_add_tpo_block(currentTpo, completedLowRow, completedHighRow, currentMinRow, currentMaxRow)
-        currentMinRow := newMinRow
-        currentMaxRow := newMaxRow
-        currentOverflow := currentOverflow or blockOverflow
-        if not na(lastCommittedBlockHigh)
-            currentRotationFactor += activeBlockHigh > lastCommittedBlockHigh ? 1.0 : activeBlockHigh < lastCommittedBlockHigh ? -1.0 : 0.0
-            currentRotationFactor += activeBlockLow > lastCommittedBlockLow ? 1.0 : activeBlockLow < lastCommittedBlockLow ? -1.0 : 0.0
-        currentCommittedBlocks += 1
-        if not blockOverflow
-            a5ExpectedTpo += completedHighRow - completedLowRow + 1
-        lastCommittedBlockHigh := activeBlockHigh
-        lastCommittedBlockLow := activeBlockLow
-        activeBlockId := currentBlockId
-        activeBlockHigh := high
-        activeBlockLow := low
-    else
-        activeBlockHigh := math.max(activeBlockHigh, high)
-        activeBlockLow := math.min(activeBlockLow, low)
+    if a5Coverage and not currentOverflow
+        if activeBlockId < 0
+            activeBlockId := currentBlockId
+            activeBlockHigh := high
+            activeBlockLow := low
+        else if currentBlockId != activeBlockId
+            int completedLowRow = int(math.floor(activeBlockLow / currentRowSize))
+            int completedHighRow = int(math.floor(activeBlockHigh / currentRowSize))
+            [newMinRow, newMaxRow, blockOverflow] = f_add_tpo_block(currentTpo, completedLowRow, completedHighRow, currentMinRow, currentMaxRow)
+            currentMinRow := newMinRow
+            currentMaxRow := newMaxRow
+            currentOverflow := currentOverflow or blockOverflow
+            if not na(lastCommittedBlockHigh)
+                currentRotationFactor += activeBlockHigh > lastCommittedBlockHigh ? 1.0 : activeBlockHigh < lastCommittedBlockHigh ? -1.0 : 0.0
+                currentRotationFactor += activeBlockLow > lastCommittedBlockLow ? 1.0 : activeBlockLow < lastCommittedBlockLow ? -1.0 : 0.0
+            currentCommittedBlocks += 1
+            if not blockOverflow
+                a5ExpectedTpo += completedHighRow - completedLowRow + 1
+            lastCommittedBlockHigh := activeBlockHigh
+            lastCommittedBlockLow := activeBlockLow
+            activeBlockId := currentBlockId
+            activeBlockHigh := high
+            activeBlockLow := low
+        else
+            activeBlockHigh := math.max(activeBlockHigh, high)
+            activeBlockLow := math.min(activeBlockLow, low)
 
     if showEstimatedVolume and a5Coverage and a5VolumeCoverage and not currentOverflow
         int barLowRow = int(math.floor(low / currentRowSize))
@@ -694,7 +695,7 @@ if a5Process and not na(currentRowSize)
         if not volumeOverflow
             a5ExpectedVolume += volume
 
-if a5Process and time_close == a5End and activeBlockId >= 0 and not na(currentRowSize)
+if a5Process and a5Coverage and not currentOverflow and time_close == a5End and activeBlockId >= 0 and not na(currentRowSize)
     int finalLowRow = int(math.floor(activeBlockLow / currentRowSize))
     int finalHighRow = int(math.floor(activeBlockHigh / currentRowSize))
     [newMinRow, newMaxRow, blockOverflow] = f_add_tpo_block(currentTpo, finalLowRow, finalHighRow, currentMinRow, currentMaxRow)
@@ -828,7 +829,7 @@ var float curMaxEstimatedVolume = na
 var float curVolumePoc = na
 var float curVolumeVah = na
 var float curVolumeVal = na
-if a51Compute and (a51VolumeChanged)
+if a51Compute and showEstimatedVolume and (a51VolumeChanged or curValid != curValid[1])
     [a51Tmp_curVolumeValid, a51Tmp_curVolumePocRow, a51Tmp_curVolumeVahRow, a51Tmp_curVolumeValRow, a51Tmp_curTotalEstimatedVolume, a51Tmp_curMaxEstimatedVolume, a51Tmp_curVolumePoc, a51Tmp_curVolumeVah, a51Tmp_curVolumeVal] = f_volume_stats(currentEstimatedVolume, showEstimatedVolume and curValid and a5VolumeCoverage ? displayCurrentMinRow : int(na), displayCurrentMaxRow, currentRowSize, estimatedVolumeValueArea)
     curVolumeValid := a51Tmp_curVolumeValid
     curVolumePocRow := a51Tmp_curVolumePocRow

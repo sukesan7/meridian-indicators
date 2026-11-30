@@ -28,6 +28,12 @@ export function newYorkClock(time: number) {
   const p = Object.fromEntries(ny.formatToParts(time).map(x => [x.type, x.value]));
   return { date: `${p.year}-${p.month}-${p.day}`, minute: Number(p.hour) * 60 + Number(p.minute), weekday: p.weekday };
 }
+/** Previous nominal weekday; no exchange-holiday inference. */
+export function previousNominalWeekday(date: string): string {
+  const d = new Date(`${date}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() - (d.getUTCDay() === 1 ? 3 : 1));
+  return d.toISOString().slice(0, 10);
+}
 export const RTH_OPEN = 570;
 export const RTH_CLOSE = 960;
 export function isRegularSession(time: number): boolean {
@@ -38,7 +44,10 @@ export function isRegularSession(time: number): boolean {
  * This is a clock rule, not an exchange holiday or early-close calendar.
  */
 export function nominalFuturesTradingDate(time: number): string | null {
-  const c = newYorkClock(time);
+  return nominalFuturesTradingDateFromClock(newYorkClock(time));
+}
+/** Reuse a clock already decoded by the chronological engine. */
+export function nominalFuturesTradingDateFromClock(c: ReturnType<typeof newYorkClock>): string | null {
   if (c.weekday === 'Sat' || (c.weekday === 'Sun' && c.minute < 1080) ||
       (c.weekday === 'Fri' && c.minute >= 1020) || (c.minute >= 1020 && c.minute < 1080)) return null;
   if (c.minute < 1080) return c.date;

@@ -503,11 +503,13 @@ if vwapInAnchor and anchorValid
         cumulativeVolume := baseVolume + volume
         float weightedDelta = baseVolume > 0 ? vwapSource - baseWeightedMean : 0.0
         weightedMean := baseVolume > 0 ? baseWeightedMean + weightedDelta * volume / cumulativeVolume : vwapSource
-        weightedM2 := baseWeightedM2 + volume * weightedDelta * (vwapSource - weightedMean)
-    cumulativeBars := baseBars + 1
-    float delta = baseBars > 0 ? vwapSource - baseMean : 0.0
-    unweightedMean := baseBars > 0 ? baseMean + delta / cumulativeBars : vwapSource
-    unweightedM2 := baseM2 + delta * (vwapSource - unweightedMean)
+        if deviationMethod == "Volume-weighted"
+            weightedM2 := baseWeightedM2 + volume * weightedDelta * (vwapSource - weightedMean)
+    if deviationMethod == "Unweighted"
+        cumulativeBars := baseBars + 1
+        float delta = baseBars > 0 ? vwapSource - baseMean : 0.0
+        unweightedMean := baseBars > 0 ? baseMean + delta / cumulativeBars : vwapSource
+        unweightedM2 := baseM2 + delta * (vwapSource - unweightedMean)
 float customVWAP = anchorValid and cumulativeVolume > 0 ? weightedMean : na
 float volumeWeightedVariance = deviationMethod == "Volume-weighted" and not na(customVWAP) ? math.max(weightedM2 / cumulativeVolume, 0.0) : na
 float unweightedVariance = deviationMethod == "Unweighted" and anchorValid and cumulativeBars > 0 ? math.max(unweightedM2 / cumulativeBars, 0.0) : na

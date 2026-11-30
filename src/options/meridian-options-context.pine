@@ -435,16 +435,18 @@ float momentumScore = f_weighted3(returnMomentumScore, 0.55, rsiMomentumScore, 0
 string regularSessionTicker = ticker.new(syminfo.prefix, syminfo.ticker, session.regular)
 int aExpectedSlots = aSessionConfig and (aRthEndTs - aRthStartTs) % aBarMs == 0 ? int((aRthEndTs - aRthStartTs) / aBarMs) : 0
 const int A_MAX_SLOTS = 500
-bool aSlotConfig = aExpectedSlots > 0 and aExpectedSlots <= A_MAX_SLOTS
+bool a7NominalRth = sessionTimezone == "America/New_York" and aRthStartHour == 9 and aRthStartMinute == 30 and aRthEndHour == 16 and aRthEndMinute == 0
+int a7SlotCapacity = a7NominalRth and aChartSupported ? math.min(A_MAX_SLOTS, int(math.ceil(390.0 / (aBarMs / 60000.0)))) : A_MAX_SLOTS
+bool aSlotConfig = aExpectedSlots > 0 and aExpectedSlots <= a7SlotCapacity
 int aSlot = aRthBar and aSlotConfig ? int((time - aRthStartTs) / aBarMs) : -1
 bool aSlotValid = aSlot >= 0 and aSlot < aExpectedSlots
-var float[] aBarHistory = array.new_float(A_MAX_SLOTS * rvolLookbackDays, na)
-var float[] aCumHistory = array.new_float(A_MAX_SLOTS * rvolLookbackDays, na)
-var float[] aBarSums = array.new_float(A_MAX_SLOTS, 0.0)
-var float[] aCumSums = array.new_float(A_MAX_SLOTS, 0.0)
+var float[] aBarHistory = array.new_float(a7SlotCapacity * rvolLookbackDays, na)
+var float[] aCumHistory = array.new_float(a7SlotCapacity * rvolLookbackDays, na)
+var float[] aBarSums = array.new_float(a7SlotCapacity, 0.0)
+var float[] aCumSums = array.new_float(a7SlotCapacity, 0.0)
 var int[] aHistoryDays = array.new_int(rvolLookbackDays, -1)
-var float[] aPendingBar = array.new_float(A_MAX_SLOTS, na)
-var float[] aPendingCum = array.new_float(A_MAX_SLOTS, na)
+var float[] aPendingBar = array.new_float(a7SlotCapacity, na)
+var float[] aPendingCum = array.new_float(a7SlotCapacity, na)
 var int aPendingLast = -1
 var int aPendingDay = -1
 var int aPendingExpected = 0
