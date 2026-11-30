@@ -10,7 +10,8 @@ indicator(
      max_lines_count = 500,
      max_boxes_count = 500,
      max_labels_count = 500,
-     dynamic_requests = true)
+     dynamic_requests = true,
+     calc_bars_count = 3000)
 
 const string VERSION = "0.4.0-beta"
 const bool RESEARCH_BUILD = true
@@ -27,6 +28,7 @@ const int T_ACTIVE = 0
 const int T_COMPLETED = 1
 const int T_STOPPED = 2
 const int T_EXPIRED = 3
+const int T_CENSORED = 4
 
 const int MAX_ZONES = 140
 const int MAX_PIVOTS = 60
@@ -42,6 +44,7 @@ type Zone
     string zoneType
     string sourceTf
     int sourceRank
+    int authorityPoints
     int direction
     float top
     float bottom
@@ -110,6 +113,8 @@ type Trade
     float target2
     bool target1Hit
     bool target15Hit
+    float mfeR
+    float maeR
     box setupBox
     box riskBox
     box reward1Box
@@ -135,6 +140,8 @@ var label[] researchCandidateLabels = array.new_label()
 var int[] researchBucketSignals = array.new_int(5, 0)
 var int[] researchBucketWins = array.new_int(5, 0)
 var int[] researchBucketStops = array.new_int(5, 0)
+var int[] a6BucketResolved = array.new_int(5, 0)
+var float[] a6BucketNet = array.new_float(5, 0.0)
 
 const string G_GENERAL = "01 — Quick Start"
 const string G_TIMEFRAMES = "02 — Zone Timeframes + Lifetimes"
@@ -148,6 +155,21 @@ const string G_RESEARCH = "09 — Research Diagnostics"
 const string G_ALERTS = "10 — Alerts"
 
 bool indicatorEnabled = input.bool(true, "Enable indicator", group = G_GENERAL)
+string a61Preset = input.string("Lightweight", "Performance preset", options = ["Lightweight", "Standard", "Research", "Custom"], group = G_GENERAL)
+int a61CustomSignals = input.int(2000, "Recent setup evaluation bars (0 = full)", minval = 0, maxval = 20000, group = G_GENERAL, active = a61Preset == "Custom")
+int a61CustomWarmup = input.int(500, "Setup registry warmup bars", minval = 100, maxval = 3000, group = G_GENERAL, active = a61Preset == "Custom")
+int a61CustomHtf = input.int(1600, "HTF request bars (0 = full)", minval = 0, maxval = 20000, group = G_GENERAL, active = a61Preset == "Custom")
+int a6SignalBars = a61Preset == "Lightweight" ? 500 : a61Preset == "Standard" ? 2000 : a61Preset == "Research" ? 5000 : a61CustomSignals
+int a6WarmupBars = a61Preset == "Lightweight" ? 250 : a61Preset == "Standard" ? 500 : a61Preset == "Research" ? 1000 : a61CustomWarmup
+int a61HtfBudget = a61Preset == "Lightweight" ? 600 : a61Preset == "Standard" ? 1600 : a61Preset == "Research" ? 3500 : a61CustomHtf
+int a61StaticBudget = a61Preset == "Lightweight" ? 30 : a61Preset == "Standard" ? 60 : 120
+bool a61UseHtf = input.bool(true, "Enable HTF requests", tooltip = "Off is a local-only diagnostic, not equivalent qualification.", group = G_GENERAL)
+bool a61Diag = input.bool(true, "Show A6.1 engine diagnostics", group = G_RESEARCH)
+bool a61Markers = input.bool(false, "Show unqualified entry-trigger dots (diagnostic)", group = G_RESEARCH)
+bool a6EarlyClose = input.bool(false, "Use one-date signal/RTH early close", group = G_GENERAL)
+int a6EarlyDate = input.int(20261127, "Early close date YYYYMMDD", group = G_GENERAL)
+int a6EarlyHour = input.int(13, "Early close hour", minval = 0, maxval = 23, group = G_GENERAL)
+int a6EarlyMinute = input.int(0, "Early close minute", minval = 0, maxval = 59, group = G_GENERAL)
 bool allowUnsupportedSymbols = input.bool(false, "Allow symbols other than NQ/ES", group = G_GENERAL)
 bool allowNonOneMinuteCharts = input.bool(false, "Allow chart timeframes above 1 minute", tooltip = "The execution engine is optimized for the 1-minute chart. Higher chart timeframes are diagnostic only unless this option is enabled.", group = G_GENERAL)
 string sessionTimezone = input.string("America/New_York", "Session timezone", group = G_GENERAL)
@@ -229,6 +251,8 @@ int minimumScore = input.int(80, "Live signal minimum score", minval = 50, maxva
 int minimumCategories = input.int(4, "Minimum independent categories", minval = 2, maxval = 6, group = G_SCORING)
 bool requireStructure = input.bool(true, "Require recent BOS/MSS", group = G_SCORING)
 bool requireDisplacement = input.bool(true, "Require recent displacement", group = G_SCORING)
+bool a6RequireChain = input.bool(false, "Require separate-bar sweep > structure > displacement", group = G_SCORING)
+float a6MinRegimeCoverage = input.float(0.0, "Minimum HTF regime weight coverage", minval = 0, maxval = 1, step = 0.1, group = G_SCORING)
 int maximumEntryTouches = input.int(2, "Maximum zone touches before entry", minval = 1, maxval = 6, group = G_SCORING)
 bool oneTradePerStructuralLeg = input.bool(true, "One trade per structural leg", group = G_SCORING)
 int sameDirectionCooldownBars = input.int(5, "Same-direction cooldown bars", minval = 0, maxval = 60, group = G_SCORING)
@@ -241,6 +265,8 @@ string stopLimitMode = input.string("Automatic", "Stop-size limits", options = [
 int customMaxStopTicks = input.int(40, "Custom maximum stop ticks", minval = 2, maxval = 400, group = G_EXECUTION, active = stopLimitMode == "Custom")
 float maximumStopAtr = input.float(0.80, "Maximum stop / ATR", minval = 0.10, maxval = 5.0, step = 0.05, group = G_EXECUTION, active = stopLimitMode != "Off")
 int tradeDurationMinutes = input.int(30, "Trade drawing duration", minval = 5, maxval = 240, group = G_EXECUTION)
+float a6CostTicks = input.float(0.0, "Modeled round-trip costs (ticks)", minval = 0, maxval = 1000, step = 0.25, group = G_EXECUTION)
+bool a6RequireObjective = input.bool(false, "Require known structural objective", group = G_EXECUTION)
 int maximumRetainedTrades = input.int(20, "Maximum retained trades", minval = 3, maxval = MAX_TRADES, group = G_EXECUTION)
 
 color bullishSignalColor = input.color(#2DD4BF, "BUY / bullish", group = G_VISUAL)
@@ -269,6 +295,9 @@ int lineWidth = input.int(1, "Stop/target line width", minval = 1, maxval = 3, g
 string labelSizeInput = input.string("Small", "Trade label size", options = ["Tiny", "Small", "Normal"], group = G_VISUAL)
 string researchLabelSizeInput = input.string("Small", "Research label size", options = ["Tiny", "Small", "Normal"], group = G_VISUAL)
 bool showRegimePanel = input.bool(true, "Show dashboard", group = G_VISUAL)
+string a6Render = input.string("Compatible", "Rendering mode", options = ["Compatible", "Chart objects"], group = G_VISUAL)
+bool a6Objects = a6Render == "Chart objects"
+bool a6ShowResearch = input.bool(true, "Show modeled outcome statistics (research)", group = G_RESEARCH)
 string panelTextSizeInput = input.string("Small", "Dashboard text size", options = ["Tiny", "Small", "Normal"], group = G_VISUAL)
 bool showZoneScores = input.bool(false, "Show scores in research zone labels", tooltip = "Score details remain available in tooltips and research outputs.", group = G_VISUAL)
 string zoneLabelPlacement = input.string("Inside right", "Research zone label placement", options = ["Inside right", "Above right"], group = G_VISUAL)
@@ -374,7 +403,7 @@ f_regime_color(int scoreValue) =>
     na(scoreValue) ? neutralColor : scoreValue >= 25 ? bullishSignalColor : scoreValue <= -25 ? bearishSignalColor : neutralColor
 
 f_trade_terminal(int stateValue) =>
-    stateValue == T_COMPLETED or stateValue == T_STOPPED or stateValue == T_EXPIRED
+    stateValue == T_COMPLETED or stateValue == T_STOPPED or stateValue == T_EXPIRED or stateValue == T_CENSORED
 
 f_zone_id(string zoneTypeValue, int directionValue, string sourceTf, int detectedTimeValue) =>
     zoneTypeValue + "|" + str.tostring(directionValue) + "|" + sourceTf + "|" + str.tostring(detectedTimeValue)
@@ -443,20 +472,21 @@ f_zone_exists(string idValue) =>
 f_register_zone(string zoneTypeValue, int directionValue, string sourceTf, float topValue, float bottomValue, int sourceTime, float sourceAtrValue, float lifetimeFactorValue) =>
     float normalizedTop = math.max(topValue, bottomValue)
     float normalizedBottom = math.min(topValue, bottomValue)
-    float sourceAtrSafe = na(sourceAtrValue) or sourceAtrValue <= 0 ? ta.atr(atrLength) : sourceAtrValue
+    float sourceAtrSafe = sourceAtrValue
     float zoneWidth = normalizedTop - normalizedBottom
     float sizeAtr = sourceAtrSafe > 0 ? zoneWidth / sourceAtrSafe : na
-    float sizePercentile = f_percentile_rank(zoneSizeHistory, sizeAtr)
     float sizeTicks = zoneWidth / syminfo.mintick
     string idValue = f_zone_id(zoneTypeValue, directionValue, sourceTf, sourceTime)
     bool typeEnabled = zoneTypeValue == "FVG" ? enableFvg : zoneTypeValue == "IFVG" ? enableIfvg : zoneTypeValue == "OB" ? enableOb : enableBb
-    if indicatorEnabled and typeEnabled and not f_zone_exists(idValue) and not na(sizeAtr) and sizeTicks >= minimumZoneTicks and sizeAtr >= minimumZoneAtr and sizeAtr <= maximumZoneAtr
+    if indicatorEnabled and typeEnabled and not na(sizeAtr) and sizeTicks >= minimumZoneTicks and sizeAtr >= minimumZoneAtr and sizeAtr <= maximumZoneAtr and not f_zone_exists(idValue)
+        float sizePercentile = f_percentile_rank(zoneSizeHistory, sizeAtr)
         int initialAuthority = f_zone_authority_raw(sourceTf, zoneTypeValue, normalizedTop, normalizedBottom, sourceAtrSafe)
         Zone zoneValue = Zone.new(
              id = idValue,
              zoneType = zoneTypeValue,
              sourceTf = sourceTf,
              sourceRank = f_timeframe_rank(sourceTf),
+             authorityPoints = initialAuthority,
              direction = directionValue,
              top = normalizedTop,
              bottom = normalizedBottom,
@@ -487,9 +517,6 @@ f_register_zone(string zoneTypeValue, int directionValue, string sourceTf, float
         while zoneSizeHistory.size() > 120
             zoneSizeHistory.shift()
 
-    while array.size(zones) > MAX_ZONES
-        Zone oldZone = array.shift(zones)
-        f_delete_zone_drawings(oldZone)
 
 f_htf_payload() =>
     float sourceAtr = ta.atr(atrLength)
@@ -505,8 +532,8 @@ f_htf_payload() =>
     bool bearDisplacement = close[1] < open[1] and candleBody >= sourceAtr[1] * htfDisplacementAtr and bodyFraction >= htfDisplacementBodyFraction
     float priorHigh = ta.highest(high[2], htfBosLookback)
     float priorLow = ta.lowest(low[2], htfBosLookback)
-    bool bullFvgEvent = low[1] > high[3]
-    bool bearFvgEvent = high[1] < low[3]
+    bool bullFvgEvent = time[1] == time_close[2] and time[2] == time_close[3] and low[1] > high[3]
+    bool bearFvgEvent = time[1] == time_close[2] and time[2] == time_close[3] and high[1] < low[3]
     bool bullObEvent = bullDisplacement and close[1] > priorHigh and close[2] < open[2]
     bool bearObEvent = bearDisplacement and close[1] < priorLow and close[2] > open[2]
 
@@ -522,10 +549,15 @@ f_htf_payload() =>
         regimeScore += regimeScore > 0 ? 10 : regimeScore < 0 ? -10 : 0
     regimeScore := int(math.round(f_clamp(regimeScore, -100.0, 100.0)))
 
-    [bullFvgEvent, low[1], high[3], time[3], bearFvgEvent, low[3], high[1], time[3], bullObEvent, high[2], low[2], time[2], bearObEvent, high[2], low[2], time[2], sourceAtr[1], close[1], sourceEma20[1], sourceEma50[1], regimeScore]
+    int readyCode = na(close[50]) ? 1 : na(sourceAtr[1]) or sourceAtr[1] <= 0 ? 2 : na(sourceEma50[1]) ? 3 : na(sourceRsi[1]) ? 4 : na(sourceVwap[1]) ? 5 : 0
+    [bullFvgEvent, low[1], high[3], time[3], bearFvgEvent, low[3], high[1], time[3], bullObEvent, high[2], low[2], time[2], bearObEvent, high[2], low[2], time[2], sourceAtr[1], readyCode == 0 ? regimeScore : int(na), time_close[1], readyCode]
 
-f_register_payload(bool enabledTf, string sourceTf, bool bullFvgEvent, float bullFvgTop, float bullFvgBottom, int bullFvgTime, bool bearFvgEvent, float bearFvgTop, float bearFvgBottom, int bearFvgTime, bool bullObEvent, float bullObTop, float bullObBottom, int bullObTime, bool bearObEvent, float bearObTop, float bearObBottom, int bearObTime, float sourceAtrValue) =>
-    if enabledTf and barstate.isconfirmed
+f_register_payload(bool enabledTf, string sourceTf, bool bullFvgEvent, float bullFvgTop, float bullFvgBottom, int bullFvgTime, bool bearFvgEvent, float bearFvgTop, float bearFvgBottom, int bearFvgTime, bool bullObEvent, float bullObTop, float bullObBottom, int bullObTime, bool bearObEvent, float bearObTop, float bearObBottom, int bearObTime, float sourceAtrValue, int a6SourceClose) =>
+    var int a6LastSourceClose = na
+    int a6SourceMs = int(str.tonumber(sourceTf) * 60000)
+    bool a6Fresh = not na(a6SourceClose) and a6SourceClose <= time and time - a6SourceClose <= a6SourceMs
+    if enabledTf and barstate.isconfirmed and a6Fresh and (na(a6LastSourceClose) or a6SourceClose > a6LastSourceClose)
+        a6LastSourceClose := a6SourceClose
         if bullFvgEvent
             f_register_zone("FVG", DIR_BULL, sourceTf, bullFvgTop, bullFvgBottom, bullFvgTime, sourceAtrValue, 1.0)
         if bearFvgEvent
@@ -536,20 +568,22 @@ f_register_payload(bool enabledTf, string sourceTf, bool bullFvgEvent, float bul
             f_register_zone("OB", DIR_BEAR, sourceTf, bearObTop, bearObBottom, bearObTime, sourceAtrValue, 1.0)
 
 f_zone_base_points(Zone zoneValue) =>
-    f_zone_authority_raw(zoneValue.sourceTf, zoneValue.zoneType, zoneValue.top, zoneValue.bottom, zoneValue.sourceAtr)
+    zoneValue.authorityPoints
 
 f_overlap_points(Zone targetZone) =>
     int points = 0
     if array.size(zones) > 0
         for i = 0 to array.size(zones) - 1
             Zone other = array.get(zones, i)
-            bool activeOther = other.id != targetZone.id and other.direction == targetZone.direction and other.state == Z_ACTIVE
+            bool activeOther = other.id != targetZone.id and other.direction == targetZone.direction and other.state == Z_ACTIVE and other.expiryTime >= time_close
             bool overlap = math.max(targetZone.bottom, other.bottom) < math.min(targetZone.top, other.top)
             if activeOther and overlap
                 int rankPoints = other.sourceTf == "240" ? 15 : other.sourceTf == "60" ? 12 : other.sourceTf == "30" ? 9 : other.sourceTf == "15" ? 7 : other.sourceTf == "5" ? 4 : 2
                 bool nested = targetZone.bottom >= other.bottom and targetZone.top <= other.top
                 bool imbalanceOverlap = (targetZone.zoneType == "BB" or targetZone.zoneType == "OB") and (other.zoneType == "FVG" or other.zoneType == "IFVG") or (other.zoneType == "BB" or other.zoneType == "OB") and (targetZone.zoneType == "FVG" or targetZone.zoneType == "IFVG")
                 points += rankPoints + (nested ? 3 : 0) + (imbalanceOverlap ? 4 : 0)
+                if points >= 25
+                    break
     math.min(points, 25)
 
 f_near_price(float valueA, float valueB, float tolerance) =>
@@ -766,20 +800,25 @@ bool chartIsNq = rootSymbol == "NQ" or rootSymbol == "MNQ"
 bool chartIsEs = rootSymbol == "ES" or rootSymbol == "MES"
 bool supportedSymbol = chartIsNq or chartIsEs
 int chartMinutes = timeframe.isintraday ? int(math.round(timeframe.in_seconds() / 60.0)) : 0
-bool supportedTimeframe = timeframe.isintraday and (chartMinutes == 1 or allowNonOneMinuteCharts and chartMinutes >= 1 and chartMinutes <= 5)
-bool engineSupported = (supportedSymbol or allowUnsupportedSymbols) and supportedTimeframe
+bool supportedTimeframe = timeframe.isintraday and timeframe.in_seconds() == chartMinutes * 60 and (chartMinutes == 1 or allowNonOneMinuteCharts and chartMinutes >= 1 and chartMinutes <= 5)
+bool engineSupported = indicatorEnabled and (supportedSymbol or allowUnsupportedSymbols) and supportedTimeframe
+bool a6SignalWindow = a6SignalBars == 0 or bar_index >= last_bar_index - a6SignalBars + 1
+bool a6ModelWindow = a6SignalBars == 0 or bar_index >= last_bar_index - a6SignalBars - a6WarmupBars + 1
 bool automaticSources = sourceTimeframeMode == "Automatic"
-bool effectiveUse5m = automaticSources ? chartMinutes <= 2 : use5m
-bool effectiveUse15m = automaticSources ? chartMinutes <= 5 : use15m
-bool effectiveUse30m = automaticSources ? false : use30m
-bool effectiveUse1h = automaticSources ? chartMinutes <= 15 : use1h
-bool effectiveUse4h = automaticSources ? chartMinutes >= 5 : use4h
+bool effectiveUse5m = chartMinutes < 5 and (automaticSources ? chartMinutes <= 2 : use5m)
+bool effectiveUse15m = chartMinutes < 15 and (automaticSources ? chartMinutes <= 5 : use15m)
+bool effectiveUse30m = chartMinutes < 30 and (automaticSources ? false : use30m)
+bool effectiveUse1h = chartMinutes < 60 and (automaticSources ? chartMinutes <= 15 : use1h)
+bool effectiveUse4h = chartMinutes < 240 and (automaticSources ? chartMinutes >= 5 : use4h)
 
 bool inFutures = f_in_session(futuresSession)
 bool inOvernight = f_in_session(overnightSession)
-bool inRth = f_in_session(rthSession)
-bool inSignalWindow = f_in_session(signalSession)
 int dateKey = f_date_key()
+int a6LocalMinute = hour(time, sessionTimezone) * 60 + minute(time, sessionTimezone)
+int a6LocalCloseMinute = hour(time_close, sessionTimezone) * 60 + minute(time_close, sessionTimezone)
+bool a6AfterEarlyClose = a6EarlyClose and dateKey == a6EarlyDate and (a6LocalMinute >= a6EarlyHour * 60 + a6EarlyMinute or a6LocalCloseMinute > a6EarlyHour * 60 + a6EarlyMinute)
+bool inRth = f_in_session(rthSession) and not a6AfterEarlyClose
+bool inSignalWindow = f_in_session(signalSession) and not a6AfterEarlyClose
 bool newTradingDay = ta.change(time_tradingday) != 0
 bool newFuturesSession = inFutures and (not inFutures[1] or newTradingDay)
 bool newOvernight = inOvernight and (not inOvernight[1] or newTradingDay)
@@ -815,15 +854,17 @@ int localMinuteOfDay = hour(time, sessionTimezone) * 60 + minute(time, sessionTi
 int minutesSinceFuturesOpen = localMinuteOfDay >= 18 * 60 ? localMinuteOfDay - 18 * 60 : localMinuteOfDay + 6 * 60
 int sessionSlot = chartMinutes > 0 ? int(math.floor(minutesSinceFuturesOpen / chartMinutes)) : -1
 bool validSessionSlot = inFutures and sessionSlot >= 0 and sessionSlot < MAX_SESSION_SLOTS
-var float[] rvolHistory = array.new_float(MAX_SESSION_SLOTS * MAX_RVOL_SESSIONS, na)
+var float[] rvolHistory = array.new_float(useRvol ? MAX_SESSION_SLOTS * rvolBaselineSessions : 0, na)
 var float[] rvolSums = array.new_float(MAX_SESSION_SLOTS, 0.0)
 var int[] rvolCounts = array.new_int(MAX_SESSION_SLOTS, 0)
 var int[] rvolWritePositions = array.new_int(MAX_SESSION_SLOTS, 0)
-float rvolAverage = validSessionSlot and array.get(rvolCounts, sessionSlot) >= rvolMinimumSamples ? array.get(rvolSums, sessionSlot) / array.get(rvolCounts, sessionSlot) : na
+float rvolAverage = useRvol and validSessionSlot and array.get(rvolCounts, sessionSlot) >= rvolMinimumSamples ? array.get(rvolSums, sessionSlot) / array.get(rvolCounts, sessionSlot) : na
 float rvol = validSessionSlot and not na(rvolAverage) and rvolAverage > 0 ? volume / rvolAverage : na
-if barstate.isconfirmed and validSessionSlot
+var int a6LastRvolWrite = na
+if barstate.isconfirmed and useRvol and validSessionSlot and not na(volume) and volume >= 0 and (na(a6LastRvolWrite) or time > a6LastRvolWrite)
+    a6LastRvolWrite := time
     int writePosition = array.get(rvolWritePositions, sessionSlot)
-    int historyIndex = sessionSlot * MAX_RVOL_SESSIONS + writePosition
+    int historyIndex = sessionSlot * rvolBaselineSessions + writePosition
     float oldVolume = array.get(rvolHistory, historyIndex)
     float newSum = array.get(rvolSums, sessionSlot) - nz(oldVolume) + volume
     int newCount = array.get(rvolCounts, sessionSlot) + (na(oldVolume) ? 1 : 0)
@@ -837,6 +878,8 @@ var float overnightLow = na
 var float openingRangeHigh = na
 var float openingRangeLow = na
 var bool openingRangeComplete = false
+var int a6OrNext = na
+var bool a6OrValid = false
 if newOvernight
     overnightHigh := high
     overnightLow := low
@@ -845,42 +888,68 @@ else if inOvernight
     overnightLow := na(overnightLow) ? low : math.min(overnightLow, low)
 
 bool inOpeningRange = inRth and f_window_active(9, 30, openingRangeMinutes)
-if newRth
-    openingRangeHigh := high
-    openingRangeLow := low
-    openingRangeComplete := false
-else if inOpeningRange
-    openingRangeHigh := math.max(nz(openingRangeHigh, high), high)
-    openingRangeLow := math.min(nz(openingRangeLow, low), low)
-else if inRth and not openingRangeComplete and not na(openingRangeHigh)
-    openingRangeComplete := true
+int a6OrStart = timestamp(sessionTimezone, year(time, sessionTimezone), month(time, sessionTimezone), dayofmonth(time, sessionTimezone), 9, 30)
+int a6OrEnd = a6OrStart + openingRangeMinutes * 60000
+if barstate.isconfirmed
+    if newRth
+        openingRangeHigh := na
+        openingRangeLow := na
+        openingRangeComplete := false
+        a6OrNext := a6OrStart
+        a6OrValid := time == a6OrStart
+    if inOpeningRange and a6OrValid
+        a6OrValid := time == a6OrNext and time_close <= a6OrEnd and not na(high) and not na(low)
+        if a6OrValid
+            openingRangeHigh := math.max(nz(openingRangeHigh, high), high)
+            openingRangeLow := math.min(nz(openingRangeLow, low), low)
+            a6OrNext := time_close
+            openingRangeComplete := time_close == a6OrEnd
+    if not openingRangeComplete and inRth and not inOpeningRange
+        a6OrValid := false
+        openingRangeHigh := na
+        openingRangeLow := na
 
-[pdh, pdl] = request.security(syminfo.tickerid, "1D", [high[1], low[1]], gaps = barmerge.gaps_off, lookahead = barmerge.lookahead_on)
-[pwh, pwl] = request.security(syminfo.tickerid, "1W", [high[1], low[1]], gaps = barmerge.gaps_off, lookahead = barmerge.lookahead_on)
+[pdh, pdl] = request.security(syminfo.tickerid, "1D", [high[1], low[1]], gaps = barmerge.gaps_off, lookahead = barmerge.lookahead_on, calc_bars_count = a61StaticBudget)
+[pwh, pwl] = request.security(syminfo.tickerid, "1W", [high[1], low[1]], gaps = barmerge.gaps_off, lookahead = barmerge.lookahead_on, calc_bars_count = a61StaticBudget)
 
-[bF5, bFT5, bFB5, bFTm5, sF5, sFT5, sFB5, sFTm5, bO5, bOT5, bOB5, bOTm5, sO5, sOT5, sOB5, sOTm5, a5, c5, e205, e505, r5] = request.security(syminfo.tickerid, "5", f_htf_payload(), gaps = barmerge.gaps_off, lookahead = barmerge.lookahead_on)
-[bF15, bFT15, bFB15, bFTm15, sF15, sFT15, sFB15, sFTm15, bO15, bOT15, bOB15, bOTm15, sO15, sOT15, sOB15, sOTm15, a15, c15, e2015, e5015, r15] = request.security(syminfo.tickerid, "15", f_htf_payload(), gaps = barmerge.gaps_off, lookahead = barmerge.lookahead_on)
-[bF30, bFT30, bFB30, bFTm30, sF30, sFT30, sFB30, sFTm30, bO30, bOT30, bOB30, bOTm30, sO30, sOT30, sOB30, sOTm30, a30, c30, e2030, e5030, r30] = request.security(syminfo.tickerid, "30", f_htf_payload(), gaps = barmerge.gaps_off, lookahead = barmerge.lookahead_on)
-[bF60, bFT60, bFB60, bFTm60, sF60, sFT60, sFB60, sFTm60, bO60, bOT60, bOB60, bOTm60, sO60, sOT60, sOB60, sOTm60, a60, c60, e2060, e5060, r60] = request.security(syminfo.tickerid, "60", f_htf_payload(), gaps = barmerge.gaps_off, lookahead = barmerge.lookahead_on)
-[bF240, bFT240, bFB240, bFTm240, sF240, sFT240, sFB240, sFTm240, bO240, bOT240, bOB240, bOTm240, sO240, sOT240, sOB240, sOTm240, a240, c240, e20240, e50240, r240] = request.security(syminfo.tickerid, "240", f_htf_payload(), gaps = barmerge.gaps_off, lookahead = barmerge.lookahead_on)
+[bF5, bFT5, bFB5, bFTm5, sF5, sFT5, sFB5, sFTm5, bO5, bOT5, bOB5, bOTm5, sO5, sOT5, sOB5, sOTm5, a5, r5, a6Close5, a61Ready5] = if engineSupported and a61UseHtf and chartMinutes < 5
+    request.security(syminfo.tickerid, "5", f_htf_payload(), gaps = barmerge.gaps_off, lookahead = barmerge.lookahead_on, calc_bars_count = a61HtfBudget == 0 or a6SignalBars == 0 ? a61HtfBudget : math.min(a61HtfBudget, int(math.ceil((a6SignalBars + a6WarmupBars) * chartMinutes / 5.0)) + math.max(200, atrLength * 3)))
+else
+    [false, float(na), float(na), int(na), false, float(na), float(na), int(na), false, float(na), float(na), int(na), false, float(na), float(na), int(na), float(na), int(na), int(na), int(na)]
+[bF15, bFT15, bFB15, bFTm15, sF15, sFT15, sFB15, sFTm15, bO15, bOT15, bOB15, bOTm15, sO15, sOT15, sOB15, sOTm15, a15, r15, a6Close15, a61Ready15] = if engineSupported and a61UseHtf and chartMinutes < 15
+    request.security(syminfo.tickerid, "15", f_htf_payload(), gaps = barmerge.gaps_off, lookahead = barmerge.lookahead_on, calc_bars_count = a61HtfBudget == 0 or a6SignalBars == 0 ? a61HtfBudget : math.min(a61HtfBudget, int(math.ceil((a6SignalBars + a6WarmupBars) * chartMinutes / 15.0)) + math.max(200, atrLength * 3)))
+else
+    [false, float(na), float(na), int(na), false, float(na), float(na), int(na), false, float(na), float(na), int(na), false, float(na), float(na), int(na), float(na), int(na), int(na), int(na)]
+[bF30, bFT30, bFB30, bFTm30, sF30, sFT30, sFB30, sFTm30, bO30, bOT30, bOB30, bOTm30, sO30, sOT30, sOB30, sOTm30, a30, r30, a6Close30, a61Ready30] = if engineSupported and a61UseHtf and chartMinutes < 30
+    request.security(syminfo.tickerid, "30", f_htf_payload(), gaps = barmerge.gaps_off, lookahead = barmerge.lookahead_on, calc_bars_count = a61HtfBudget == 0 or a6SignalBars == 0 ? a61HtfBudget : math.min(a61HtfBudget, int(math.ceil((a6SignalBars + a6WarmupBars) * chartMinutes / 30.0)) + math.max(200, atrLength * 3)))
+else
+    [false, float(na), float(na), int(na), false, float(na), float(na), int(na), false, float(na), float(na), int(na), false, float(na), float(na), int(na), float(na), int(na), int(na), int(na)]
+[bF60, bFT60, bFB60, bFTm60, sF60, sFT60, sFB60, sFTm60, bO60, bOT60, bOB60, bOTm60, sO60, sOT60, sOB60, sOTm60, a60, r60, a6Close60, a61Ready60] = if engineSupported and a61UseHtf and chartMinutes < 60
+    request.security(syminfo.tickerid, "60", f_htf_payload(), gaps = barmerge.gaps_off, lookahead = barmerge.lookahead_on, calc_bars_count = a61HtfBudget == 0 or a6SignalBars == 0 ? a61HtfBudget : math.min(a61HtfBudget, int(math.ceil((a6SignalBars + a6WarmupBars) * chartMinutes / 60.0)) + math.max(200, atrLength * 3)))
+else
+    [false, float(na), float(na), int(na), false, float(na), float(na), int(na), false, float(na), float(na), int(na), false, float(na), float(na), int(na), float(na), int(na), int(na), int(na)]
+[bF240, bFT240, bFB240, bFTm240, sF240, sFT240, sFB240, sFTm240, bO240, bOT240, bOB240, bOTm240, sO240, sOT240, sOB240, sOTm240, a240, r240, a6Close240, a61Ready240] = if engineSupported and a61UseHtf and chartMinutes < 240
+    request.security(syminfo.tickerid, "240", f_htf_payload(), gaps = barmerge.gaps_off, lookahead = barmerge.lookahead_on, calc_bars_count = a61HtfBudget == 0 or a6SignalBars == 0 ? a61HtfBudget : math.min(a61HtfBudget, int(math.ceil((a6SignalBars + a6WarmupBars) * chartMinutes / 240.0)) + math.max(200, atrLength * 3)))
+else
+    [false, float(na), float(na), int(na), false, float(na), float(na), int(na), false, float(na), float(na), int(na), false, float(na), float(na), int(na), float(na), int(na), int(na), int(na)]
 
-if engineSupported
-    f_register_payload(effectiveUse5m, "5", bF5, bFT5, bFB5, bFTm5, sF5, sFT5, sFB5, sFTm5, bO5, bOT5, bOB5, bOTm5, sO5, sOT5, sOB5, sOTm5, a5)
-    f_register_payload(effectiveUse15m, "15", bF15, bFT15, bFB15, bFTm15, sF15, sFT15, sFB15, sFTm15, bO15, bOT15, bOB15, bOTm15, sO15, sOT15, sOB15, sOTm15, a15)
-    f_register_payload(effectiveUse30m, "30", bF30, bFT30, bFB30, bFTm30, sF30, sFT30, sFB30, sFTm30, bO30, bOT30, bOB30, bOTm30, sO30, sOT30, sOB30, sOTm30, a30)
-    f_register_payload(effectiveUse1h, "60", bF60, bFT60, bFB60, bFTm60, sF60, sFT60, sFB60, sFTm60, bO60, bOT60, bOB60, bOTm60, sO60, sOT60, sOB60, sOTm60, a60)
-    f_register_payload(effectiveUse4h, "240", bF240, bFT240, bFB240, bFTm240, sF240, sFT240, sFB240, sFTm240, bO240, bOT240, bOB240, bOTm240, sO240, sOT240, sOB240, sOTm240, a240)
+if engineSupported and a6ModelWindow
+    f_register_payload(effectiveUse5m, "5", bF5, bFT5, bFB5, bFTm5, sF5, sFT5, sFB5, sFTm5, bO5, bOT5, bOB5, bOTm5, sO5, sOT5, sOB5, sOTm5, a5, a6Close5)
+    f_register_payload(effectiveUse15m, "15", bF15, bFT15, bFB15, bFTm15, sF15, sFT15, sFB15, sFTm15, bO15, bOT15, bOB15, bOTm15, sO15, sOT15, sOB15, sOTm15, a15, a6Close15)
+    f_register_payload(effectiveUse30m, "30", bF30, bFT30, bFB30, bFTm30, sF30, sFT30, sFB30, sFTm30, bO30, bOT30, bOB30, bOTm30, sO30, sOT30, sOB30, sOTm30, a30, a6Close30)
+    f_register_payload(effectiveUse1h, "60", bF60, bFT60, bFB60, bFTm60, sF60, sFT60, sFB60, sFTm60, bO60, bOT60, bOB60, bOTm60, sO60, sOT60, sOB60, sOTm60, a60, a6Close60)
+    f_register_payload(effectiveUse4h, "240", bF240, bFT240, bFB240, bFTm240, sF240, sFT240, sFB240, sFTm240, bO240, bOT240, bOB240, bOTm240, sO240, sOT240, sOB240, sOTm240, a240, a6Close240)
 
 float chartRange = high - low
 float chartBody = math.abs(close - open)
 float chartBodyFraction = chartRange > 0 ? chartBody / chartRange : 0.0
 bool chartBullDisp = close > open and chartBody >= atr * htfDisplacementAtr and chartBodyFraction >= htfDisplacementBodyFraction
 bool chartBearDisp = close < open and chartBody >= atr * htfDisplacementAtr and chartBodyFraction >= htfDisplacementBodyFraction
-bool chartBullFvg = barstate.isconfirmed and low > high[2]
-bool chartBearFvg = barstate.isconfirmed and high < low[2]
+bool chartBullFvg = barstate.isconfirmed and time == time_close[1] and time[1] == time_close[2] and low > high[2]
+bool chartBearFvg = barstate.isconfirmed and time == time_close[1] and time[1] == time_close[2] and high < low[2]
 bool chartBullOb = barstate.isconfirmed and chartBullDisp and close > ta.highest(high[1], htfBosLookback) and close[1] < open[1]
 bool chartBearOb = barstate.isconfirmed and chartBearDisp and close < ta.lowest(low[1], htfBosLookback) and close[1] > open[1]
-if engineSupported and useChartZones
+if engineSupported and a6ModelWindow and useChartZones
     if chartBullFvg
         f_register_zone("FVG", DIR_BULL, timeframe.period, low, high[2], time[2], atr, 1.0)
     if chartBearFvg
@@ -896,6 +965,10 @@ var float latestSwingHigh = na
 var float previousSwingHigh = na
 var float latestSwingLow = na
 var float previousSwingLow = na
+var int a6SwingHighOrigin = na
+var int a6SwingLowOrigin = na
+var int a6BrokenHighOrigin = na
+var int a6BrokenLowOrigin = na
 var int lastBullStructureBar = na
 var int lastBearStructureBar = na
 var int lastBullStructureTime = na
@@ -908,31 +981,35 @@ var int trendDirection = DIR_NONE
 if barstate.isconfirmed and not na(pivotHigh)
     previousSwingHigh := latestSwingHigh
     latestSwingHigh := pivotHigh
+    a6SwingHighOrigin := time[pivotRight]
     int pivotOriginBarHigh = bar_index - pivotRight
     int pivotOriginTimeHigh = time[pivotRight]
     array.push(pivotMarks, PivotMark.new(pivotHigh, DIR_BULL, pivotOriginBarHigh, pivotOriginTimeHigh))
-    if useLiquidityPools
+    if engineSupported and a6ModelWindow and useLiquidityPools
         f_register_liquidity_pool(POOL_RESISTANCE, pivotHigh, pivotOriginBarHigh, pivotOriginTimeHigh)
 if barstate.isconfirmed and not na(pivotLow)
     previousSwingLow := latestSwingLow
     latestSwingLow := pivotLow
+    a6SwingLowOrigin := time[pivotRight]
     int pivotOriginBarLow = bar_index - pivotRight
     int pivotOriginTimeLow = time[pivotRight]
     array.push(pivotMarks, PivotMark.new(pivotLow, DIR_BEAR, pivotOriginBarLow, pivotOriginTimeLow))
-    if useLiquidityPools
+    if engineSupported and a6ModelWindow and useLiquidityPools
         f_register_liquidity_pool(POOL_SUPPORT, pivotLow, pivotOriginBarLow, pivotOriginTimeLow)
 while array.size(pivotMarks) > MAX_PIVOTS
     array.shift(pivotMarks)
 
-bool bullStructureEvent = barstate.isconfirmed and not na(latestSwingHigh) and close > latestSwingHigh and close[1] <= latestSwingHigh
-bool bearStructureEvent = barstate.isconfirmed and not na(latestSwingLow) and close < latestSwingLow and close[1] >= latestSwingLow
+bool bullStructureEvent = barstate.isconfirmed and not na(latestSwingHigh[1]) and not na(a6SwingHighOrigin[1]) and (na(a6BrokenHighOrigin) or a6SwingHighOrigin[1] > a6BrokenHighOrigin) and close > latestSwingHigh[1] and close[1] <= latestSwingHigh[1]
+bool bearStructureEvent = barstate.isconfirmed and not na(latestSwingLow[1]) and not na(a6SwingLowOrigin[1]) and (na(a6BrokenLowOrigin) or a6SwingLowOrigin[1] > a6BrokenLowOrigin) and close < latestSwingLow[1] and close[1] >= latestSwingLow[1]
 if bullStructureEvent
+    a6BrokenHighOrigin := a6SwingHighOrigin[1]
     lastBullStructureType := trendDirection == DIR_BEAR ? "MSS" : "BOS"
     lastBullStructureBar := bar_index
     lastBullStructureTime := time_close
     trendDirection := DIR_BULL
     structuralLegId += 1
 if bearStructureEvent
+    a6BrokenLowOrigin := a6SwingLowOrigin[1]
     lastBearStructureType := trendDirection == DIR_BULL ? "MSS" : "BOS"
     lastBearStructureBar := bar_index
     lastBearStructureTime := time_close
@@ -991,8 +1068,6 @@ if barstate.isconfirmed and useLiquidityPools and array.size(liquidityPools) > 0
                 poolValue.terminalTime := time_close
                 f_delete_pool_drawings(poolValue)
 
-[lowPoolPrice, lowPoolTouches, lowPoolIndex] = f_best_active_pool(POOL_SUPPORT, close)
-[highPoolPrice, highPoolTouches, highPoolIndex] = f_best_active_pool(POOL_RESISTANCE, close)
 
 bool bullStaticSweep = barstate.isconfirmed and ((not na(overnightLow) and low < overnightLow and close > overnightLow) or (not na(pdl) and low < pdl and close > pdl) or (not na(pwl) and low < pwl and close > pwl) or (openingRangeComplete and low < openingRangeLow and close > openingRangeLow))
 bool bearStaticSweep = barstate.isconfirmed and ((not na(overnightHigh) and high > overnightHigh and close < overnightHigh) or (not na(pdh) and high > pdh and close < pdh) or (not na(pwh) and high > pwh and close < pwh) or (openingRangeComplete and high > openingRangeHigh and close < openingRangeHigh))
@@ -1021,7 +1096,10 @@ bool bullOrb = useOpeningRange and openingRangeComplete and close > openingRange
 bool bearOrb = useOpeningRange and openingRangeComplete and close < openingRangeLow and high >= openingRangeLow
 
 string smtPairSymbol = automaticSmtPair ? (chartIsNq ? "CME_MINI:ES1!" : chartIsEs ? "CME_MINI:NQ1!" : manualSmtSymbol) : manualSmtSymbol
-[pairPivotHigh, pairPivotLow] = request.security(smtPairSymbol, timeframe.period, [ta.pivothigh(high, smtPivotLength, smtPivotLength), ta.pivotlow(low, smtPivotLength, smtPivotLength)], gaps = barmerge.gaps_off, lookahead = barmerge.lookahead_off)
+[pairPivotHigh, pairPivotLow, a6PairTime] = if engineSupported and useSmt
+    request.security(smtPairSymbol, timeframe.period, [ta.pivothigh(high, smtPivotLength, smtPivotLength), ta.pivotlow(low, smtPivotLength, smtPivotLength), time], gaps = barmerge.gaps_on, lookahead = barmerge.lookahead_off, ignore_invalid_symbol = true, calc_bars_count = a6SignalBars == 0 ? 0 : a6SignalBars + a6WarmupBars + 100)
+else
+    [float(na), float(na), int(na)]
 float chartSmtHigh = ta.pivothigh(high, smtPivotLength, smtPivotLength)
 float chartSmtLow = ta.pivotlow(low, smtPivotLength, smtPivotLength)
 var float previousChartSmtHigh = na
@@ -1039,9 +1117,9 @@ var int latestPairLowEventBar = na
 var int lastBearSmtBar = na
 var int lastBullSmtBar = na
 bool chartHighUpdated = barstate.isconfirmed and not na(chartSmtHigh)
-bool pairHighUpdated = barstate.isconfirmed and not na(pairPivotHigh)
+bool pairHighUpdated = useSmt and barstate.isconfirmed and a6PairTime == time and not na(pairPivotHigh)
 bool chartLowUpdated = barstate.isconfirmed and not na(chartSmtLow)
-bool pairLowUpdated = barstate.isconfirmed and not na(pairPivotLow)
+bool pairLowUpdated = useSmt and barstate.isconfirmed and a6PairTime == time and not na(pairPivotLow)
 if chartHighUpdated
     previousChartSmtHigh := latestChartSmtHigh
     latestChartSmtHigh := chartSmtHigh
@@ -1084,12 +1162,35 @@ localRegimeScore += close > activeVwap ? 16 : close < activeVwap ? -16 : 0
 localRegimeScore += rsiValue >= 60 ? 16 : rsiValue >= 53 ? 8 : rsiValue <= 40 ? -16 : rsiValue <= 47 ? -8 : 0
 float localMomentum = atr > 0 ? (close - close[3]) / atr : 0.0
 localRegimeScore += localMomentum >= 1.0 ? 16 : localMomentum >= 0.35 ? 8 : localMomentum <= -1.0 ? -16 : localMomentum <= -0.35 ? -8 : 0
-if nz(rvol, 1.0) >= elevatedRvol
+if useRvol and not na(rvol) and rvol >= elevatedRvol
     localRegimeScore += localRegimeScore > 0 ? 10 : localRegimeScore < 0 ? -10 : 0
 localRegimeScore := int(math.round(f_clamp(localRegimeScore, -100.0, 100.0)))
-int weightedRegimeScore = int(math.round((nz(r240) * 25.0 + nz(r60) * 20.0 + nz(r30) * 15.0 + nz(r15) * 15.0 + nz(r5) * 15.0 + localRegimeScore * 10.0) / 100.0))
+f_a6_hold_regime(int raw, int stamp, int readyCode, int tfMinutes) =>
+    var int held = na
+    var int heldStamp = na
+    bool eligible = engineSupported and a61UseHtf and chartMinutes < tfMinutes
+    bool rawValid = not na(raw) and not na(stamp) and stamp <= time
+    if eligible and barstate.isconfirmed and rawValid and (na(heldStamp) or stamp > heldStamp)
+        held := raw
+        heldStamp := stamp
+    float ageMinutes = na(heldStamp) ? na : (time - heldStamp) / 60000.0
+    bool usable = eligible and not na(ageMinutes) and ageMinutes >= 0 and ageMinutes <= tfMinutes * 2
+    bool rawMatches = rawValid and not na(heldStamp) and stamp == heldStamp
+    int status = not eligible ? 6 : usable ? (rawMatches ? 1 : 2) : not na(stamp) and stamp > time ? 4 : not na(heldStamp) and stamp < heldStamp ? 7 : not na(ageMinutes) and ageMinutes > tfMinutes * 2 ? 3 : not na(readyCode) and readyCode != 0 ? 5 : 0
+    [usable ? held : int(na), status, ageMinutes]
+[a6R5, a61Status5, a61Age5] = f_a6_hold_regime(r5, a6Close5, a61Ready5, 5)
+[a6R15, a61Status15, a61Age15] = f_a6_hold_regime(r15, a6Close15, a61Ready15, 15)
+[a6R30, a61Status30, a61Age30] = f_a6_hold_regime(r30, a6Close30, a61Ready30, 30)
+[a6R60, a61Status60, a61Age60] = f_a6_hold_regime(r60, a6Close60, a61Ready60, 60)
+[a6R240, a61Status240, a61Age240] = f_a6_hold_regime(r240, a6Close240, a61Ready240, 240)
+float a6AvailableWeight = (na(a6R5) ? 0 : 15) + (na(a6R15) ? 0 : 15) + (na(a6R30) ? 0 : 15) + (na(a6R60) ? 0 : 20) + (na(a6R240) ? 0 : 25)
+float a6PossibleWeight = chartMinutes < 5 ? 90.0 : 75.0
+float a6Coverage = a6AvailableWeight / a6PossibleWeight
+bool a6LocalReady = not na(close[50]) and not na(atr) and atr > 0 and not na(localEma50) and not na(rsiValue)
+float a6TotalWeight = a6AvailableWeight + (a6LocalReady ? 10 : 0)
+int weightedRegimeScore = a6TotalWeight > 0 ? int(math.round((nz(a6R240) * 25.0 + nz(a6R60) * 20.0 + nz(a6R30) * 15.0 + nz(a6R15) * 15.0 + nz(a6R5) * 15.0 + (a6LocalReady ? localRegimeScore * 10.0 : 0)) / a6TotalWeight)) : int(na)
 
-f_score_zone(Zone zoneValue) =>
+f_score_zone(Zone zoneValue, bool explain) =>
     int baseZonePoints = f_zone_base_points(zoneValue)
     int sizeQualityPoints = na(zoneValue.sizePercentile) ? 2 : zoneValue.sizePercentile >= 95 or zoneValue.sizePercentile <= 5 ? -2 : zoneValue.sizePercentile >= 15 and zoneValue.sizePercentile <= 85 ? 4 : 2
     int zonePoints = int(f_clamp(baseZonePoints + sizeQualityPoints, 0.0, 30.0))
@@ -1101,7 +1202,7 @@ f_score_zone(Zone zoneValue) =>
     bool immediateStructure = not na(structureBarValue) and bar_index - structureBarValue <= structureValidityBars
     bool timedStructure = not na(structureTimeValue) and time_close - structureTimeValue <= structureValidityMinutes * 60 * 1000
     bool sameLegStructure = zoneValue.structuralLegId > 0 and zoneValue.structuralLegId == structuralLegId and trendDirection == zoneValue.direction
-    bool structureRecent = immediateStructure or timedStructure or sameLegStructure
+    bool structureRecent = trendDirection == zoneValue.direction and timedStructure
     bool mssRecent = structureRecent and structureTypeValue == "MSS"
 
     int displacementTimeValue = zoneValue.direction == DIR_BULL ? lastBullDisplacementTime : lastBearDisplacementTime
@@ -1109,12 +1210,15 @@ f_score_zone(Zone zoneValue) =>
     bool displacementRecent = not na(displacementTimeValue) and time_close - displacementTimeValue <= displacementValidityMinutes * 60 * 1000
     int liquidityBarValue = zoneValue.direction == DIR_BULL ? lastBullLiquidityBar : lastBearLiquidityBar
     bool liquidityRecent = not na(liquidityBarValue) and bar_index - liquidityBarValue <= liquiditySweepValidityBars
-    bool orderedLiquidityStructure = liquidityRecent and structureRecent and not na(structureBarValue) and liquidityBarValue <= structureBarValue and structureBarValue - liquidityBarValue <= liquiditySweepValidityBars
-    bool orderedFullChain = orderedLiquidityStructure and displacementRecent and not na(displacementBarValue) and structureBarValue <= displacementBarValue and displacementBarValue - structureBarValue <= math.max(structureValidityBars, 12)
+    bool orderedLiquidityStructure = liquidityRecent and structureRecent and not na(structureBarValue) and liquidityBarValue < structureBarValue and structureBarValue - liquidityBarValue <= liquiditySweepValidityBars
+    bool orderedFullChain = orderedLiquidityStructure and displacementRecent and not na(displacementBarValue) and structureBarValue < displacementBarValue and displacementBarValue - structureBarValue <= math.max(structureValidityBars, 12)
     int chainPoints = orderedFullChain ? 6 : orderedLiquidityStructure ? 3 : 0
     int structurePoints = (mssRecent ? 11 : structureRecent ? 8 : trendDirection == zoneValue.direction ? 4 : 0) + (displacementRecent ? 4 : 0) + chainPoints
     structurePoints := math.min(structurePoints, 20)
-    [poolPriceNear, poolTouchesNear] = f_pool_near_zone(zoneValue)
+    [poolPriceNear, poolTouchesNear] = if useLiquidityPools
+        f_pool_near_zone(zoneValue)
+    else
+        [float(na), 0]
     bool poolNearZone = useLiquidityPools and poolTouchesNear >= liquidityPoolMinimumTouches and not na(poolPriceNear)
     float sweptPoolPrice = zoneValue.direction == DIR_BULL ? lastBullPoolSweepPrice : lastBearPoolSweepPrice
     int sweptPoolTouches = zoneValue.direction == DIR_BULL ? lastBullPoolSweepTouches : lastBearPoolSweepTouches
@@ -1128,7 +1232,7 @@ f_score_zone(Zone zoneValue) =>
     bool zAligned = zoneValue.direction == DIR_BULL ? bullZReversal : bearZReversal
     bool rsiAligned = zoneValue.direction == DIR_BULL ? bullRsiContext : bearRsiContext
     int directionalRegime = zoneValue.direction == DIR_BULL ? weightedRegimeScore : -weightedRegimeScore
-    int regimePoints = directionalRegime >= 55 ? 5 : directionalRegime >= 25 ? 3 : directionalRegime <= -25 ? -2 : 0
+    int regimePoints = int(math.round((directionalRegime >= 55 ? 5 : directionalRegime >= 25 ? 3 : directionalRegime <= -25 ? -2 : 0) * a6Coverage))
     int contextPoints = (vwapAligned ? 4 : 0) + regimePoints + (zAligned ? 1 : 0) + (rsiAligned ? 1 : 0) + (useRvol and nz(rvol) >= elevatedRvol ? 1 : 0)
     contextPoints := int(f_clamp(contextPoints, 0.0, 10.0))
 
@@ -1139,12 +1243,12 @@ f_score_zone(Zone zoneValue) =>
     intermarketPoints := math.min(intermarketPoints, 5)
 
     int totalScore = math.min(zonePoints + overlapPoints + structurePoints + liquidityPoints + contextPoints + intermarketPoints, 100)
-    int categories = 1 + (overlapPoints > 0 ? 1 : 0) + (structurePoints >= 10 ? 1 : 0) + (liquidityPoints > 0 ? 1 : 0) + (contextPoints > 0 ? 1 : 0) + (intermarketPoints > 0 ? 1 : 0)
+    int categories = 1 + (overlapPoints > 0 ? 1 : 0) + (structurePoints >= 10 ? 1 : 0) + (liquidityPoints > 1 ? 1 : 0) + (contextPoints > 0 ? 1 : 0) + (intermarketPoints > 0 ? 1 : 0)
     string sizeText = na(zoneValue.sizePercentile) ? "warm" : str.tostring(zoneValue.sizePercentile, "#") + "p"
     string chainText = orderedFullChain ? "FULL" : orderedLiquidityStructure ? "SWEEP>MSS" : "—"
     string liquiditySource = zoneValue.direction == DIR_BULL ? lastBullLiquiditySource : lastBearLiquiditySource
-    string breakdown = "Z " + str.tostring(zonePoints) + " (" + sizeText + ") · MTF " + str.tostring(overlapPoints) + " · S " + str.tostring(structurePoints) + " · Chain " + chainText + " · L " + str.tostring(liquidityPoints) + (str.length(liquiditySource) > 0 ? " " + liquiditySource : "") + " · C " + str.tostring(contextPoints) + " · X " + str.tostring(intermarketPoints)
-    [totalScore, categories, breakdown, structureRecent, displacementRecent]
+    string breakdown = explain ? "Z " + str.tostring(zonePoints) + " (" + sizeText + ") · MTF " + str.tostring(overlapPoints) + " · S " + str.tostring(structurePoints) + " · Chain " + chainText + " · L " + str.tostring(liquidityPoints) + (str.length(liquiditySource) > 0 ? " " + liquiditySource : "") + " · C " + str.tostring(contextPoints) + " · X " + str.tostring(intermarketPoints) : ""
+    [totalScore, categories, breakdown, structureRecent, displacementRecent, orderedFullChain]
 
 var int lastBullTradeBar = na
 var int lastBearTradeBar = na
@@ -1159,6 +1263,30 @@ var int detectedCandidateCount = 0
 var int liveSignalCount = 0
 var int winnerCount = 0
 var int stoppedCount = 0
+var int a6Resolved = 0
+var int a6Expired = 0
+var int a6Censored = 0
+var int a6Ambiguous = 0
+var float a6NetSum = 0.0
+var float a6MfeSum = 0.0
+var float a6MaeSum = 0.0
+var int a6ZoneEvictions = 0
+var int a61Touches = 0
+var int a61Scored = 0
+var int a61Triggers = 0
+var int a61RejectedScore = 0
+var int a61RejectedStructure = 0
+var int a61RejectedRisk = 0
+var int a61RejectedCoverage = 0
+var int a61RejectedLifecycle = 0
+var int a61Qualified = 0
+var int a61Highest = na
+var float a61PeakRthCoverage = na
+var int a61RthSamples = 0
+bool a61CandidateMarker = false
+if engineSupported and barstate.isconfirmed and a6SignalWindow and inRth
+    a61PeakRthCoverage := na(a61PeakRthCoverage) ? a6Coverage : math.max(a61PeakRthCoverage, a6Coverage)
+    a61RthSamples += 1
 
 bool buySignalEvent = false
 bool sellSignalEvent = false
@@ -1177,12 +1305,18 @@ float bestStop = na
 float bestRisk = na
 float bestObjectivePrice = na
 
-if barstate.isconfirmed and array.size(zones) > 0
+int a6ActiveAtStart = f_active_trade_count()
+if engineSupported and a6ModelWindow and barstate.isconfirmed and array.size(zones) > 0
     for i = array.size(zones) - 1 to 0
         Zone zoneValue = array.get(zones, i)
         if zoneValue.state == Z_ACTIVE
             bool closeInvalid = zoneValue.direction == DIR_BULL ? close < zoneValue.bottom : close > zoneValue.top
-            if closeInvalid
+            if time_close > zoneValue.expiryTime
+                zoneValue.state := Z_EXPIRED
+                zoneValue.terminalTime := zoneValue.expiryTime
+                zoneValue.rejectionReason := "Zone expired"
+                f_delete_zone_drawings(zoneValue)
+            else if closeInvalid and bar_index > zoneValue.detectedBar
                 string transformedType = zoneValue.zoneType == "FVG" and enableIfvg ? "IFVG" : zoneValue.zoneType == "OB" and enableBb ? "BB" : ""
                 int originalDirection = zoneValue.direction
                 float originalTop = zoneValue.top
@@ -1204,68 +1338,90 @@ if barstate.isconfirmed and array.size(zones) > 0
                 bool firstInteractionNow = intersects and not zoneValue.wasIntersecting and bar_index > zoneValue.detectedBar
                 if firstInteractionNow
                     zoneValue.touchCount += 1
-                zoneValue.wasIntersecting := intersects
+                    if a6SignalWindow and inSignalWindow
+                        a61Touches += 1
+                if bar_index > zoneValue.detectedBar
+                    zoneValue.wasIntersecting := intersects
 
-                [scoreValue, categoryValue, breakdownValue, structureRecentValue, displacementRecentValue] = f_score_zone(zoneValue)
-                zoneValue.score := scoreValue
-                zoneValue.categoryCount := categoryValue
-                zoneValue.scoreBreakdown := breakdownValue
-                if zoneValue.structuralLegId == 0 and structureRecentValue and trendDirection == zoneValue.direction
-                    zoneValue.structuralLegId := structuralLegId
-                zoneValue.expiryTime := f_zone_expiry_time(zoneValue.detectedTime, zoneValue.sourceTf, scoreValue, zoneValue.lifetimeFactor)
+                if intersects or zoneLifetimeMode != "Fixed by timeframe" or barstate.islast
+                    [scoreValue, categoryValue, breakdownValue, structureRecentValue, displacementRecentValue, a6Chain] = f_score_zone(zoneValue, intersects or barstate.islast or a6Objects)
+                    zoneValue.score := scoreValue
+                    zoneValue.categoryCount := categoryValue
+                    zoneValue.scoreBreakdown := breakdownValue
+                    if zoneValue.structuralLegId == 0 and structureRecentValue and trendDirection == zoneValue.direction
+                        zoneValue.structuralLegId := structuralLegId
+                    zoneValue.expiryTime := f_zone_expiry_time(zoneValue.detectedTime, zoneValue.sourceTf, scoreValue, zoneValue.lifetimeFactor)
 
-                if time_close > zoneValue.expiryTime
-                    zoneValue.state := Z_EXPIRED
-                    zoneValue.terminalTime := zoneValue.expiryTime
-                    zoneValue.rejectionReason := "Zone expired"
-                    f_delete_zone_drawings(zoneValue)
-                else
-                    bool entryTrigger = bar_index > zoneValue.detectedBar and f_entry_trigger(zoneValue)
-                    bool touchGate = zoneValue.touchCount > 0 and zoneValue.touchCount <= maximumEntryTouches
-                    bool structureGate = not requireStructure or structureRecentValue
-                    bool displacementGate = not requireDisplacement or displacementRecentValue
-                    bool cooldownGate = zoneValue.direction == DIR_BULL ? na(lastBullTradeBar) or bar_index - lastBullTradeBar > sameDirectionCooldownBars : na(lastBearTradeBar) or bar_index - lastBearTradeBar > sameDirectionCooldownBars
-                    bool legGate = not oneTradePerStructuralLeg or (zoneValue.direction == DIR_BULL ? na(lastBullTradeLeg) or lastBullTradeLeg != structuralLegId : na(lastBearTradeLeg) or lastBearTradeLeg != structuralLegId)
-                    float stopValue = zoneValue.direction == DIR_BULL ? zoneValue.bottom - stopBufferTicks * syminfo.mintick : zoneValue.top + stopBufferTicks * syminfo.mintick
-                    bool stopGate = f_stop_valid(zoneValue.direction, close, stopValue, atr)
-                    float riskValue = math.abs(close - stopValue)
-                    float nearestPoolObjective = usePoolsAsObjectives ? f_nearest_pool_objective(zoneValue.direction, close) : na
-                    float objectiveSupportPool = zoneValue.direction == DIR_BEAR ? nearestPoolObjective : na
-                    float objectiveResistancePool = zoneValue.direction == DIR_BULL ? nearestPoolObjective : na
-                    float objectiveDistance = f_objective_distance(zoneValue.direction, close, pdh, pdl, pwh, pwl, overnightHigh, overnightLow, openingRangeHigh, openingRangeLow, objectiveSupportPool, objectiveResistancePool)
-                    bool objectiveGate = minimumObjectiveR <= 0 or na(objectiveDistance) or riskValue <= 0 or objectiveDistance / riskValue >= minimumObjectiveR
-                    bool scoreGate = scoreValue >= minimumScore and categoryValue >= minimumCategories
-                    bool liveQualified = engineSupported and inSignalWindow and entryTrigger and touchGate and structureGate and displacementGate and cooldownGate and legGate and stopGate and objectiveGate and scoreGate and f_active_trade_count() < maximumActiveTrades
+                    if time_close > zoneValue.expiryTime
+                        zoneValue.state := Z_EXPIRED
+                        zoneValue.terminalTime := zoneValue.expiryTime
+                        zoneValue.rejectionReason := "Zone expired"
+                        f_delete_zone_drawings(zoneValue)
+                    else
+                        bool entryTrigger = bar_index > zoneValue.detectedBar and f_entry_trigger(zoneValue) and (entryMode != "First touch" or (firstInteractionNow and zoneValue.touchCount == 1))
+                        bool touchGate = zoneValue.touchCount > 0 and zoneValue.touchCount <= maximumEntryTouches
+                        bool structureGate = not requireStructure or structureRecentValue
+                        bool displacementGate = not requireDisplacement or displacementRecentValue
+                        bool cooldownGate = zoneValue.direction == DIR_BULL ? na(lastBullTradeBar) or bar_index - lastBullTradeBar > sameDirectionCooldownBars : na(lastBearTradeBar) or bar_index - lastBearTradeBar > sameDirectionCooldownBars
+                        bool legGate = not oneTradePerStructuralLeg or (zoneValue.direction == DIR_BULL ? na(lastBullTradeLeg) or lastBullTradeLeg != structuralLegId : na(lastBearTradeLeg) or lastBearTradeLeg != structuralLegId)
+                        float stopValue = zoneValue.direction == DIR_BULL ? zoneValue.bottom - stopBufferTicks * syminfo.mintick : zoneValue.top + stopBufferTicks * syminfo.mintick
+                        bool stopGate = f_stop_valid(zoneValue.direction, close, stopValue, atr)
+                        float riskValue = math.abs(close - stopValue)
+                        float nearestPoolObjective = entryTrigger and usePoolsAsObjectives ? f_nearest_pool_objective(zoneValue.direction, close) : na
+                        float objectiveSupportPool = zoneValue.direction == DIR_BEAR ? nearestPoolObjective : na
+                        float objectiveResistancePool = zoneValue.direction == DIR_BULL ? nearestPoolObjective : na
+                        float objectiveDistance = f_objective_distance(zoneValue.direction, close, pdh, pdl, pwh, pwl, overnightHigh, overnightLow, openingRangeHigh, openingRangeLow, objectiveSupportPool, objectiveResistancePool)
+                        bool objectiveGate = riskValue > 0 and (not a6RequireObjective or not na(objectiveDistance)) and (minimumObjectiveR <= 0 or na(objectiveDistance) or objectiveDistance / riskValue >= minimumObjectiveR)
+                        bool scoreGate = scoreValue >= minimumScore and categoryValue >= minimumCategories
+                        bool liveQualified = engineSupported and a6SignalWindow and inSignalWindow and not na(atr) and atr > 0 and entryTrigger and touchGate and structureGate and displacementGate and (not a6RequireChain or a6Chain) and a6Coverage >= a6MinRegimeCoverage and cooldownGate and legGate and stopGate and objectiveGate and scoreGate and a6ActiveAtStart < maximumActiveTrades
+                        if a6SignalWindow and inSignalWindow and bar_index > zoneValue.detectedBar and intersects
+                            a61Scored += 1
+                            a61Highest := na(a61Highest) ? scoreValue : math.max(a61Highest, scoreValue)
+                            if entryTrigger
+                                a61Triggers += 1
+                                a61CandidateMarker := true
+                                if liveQualified
+                                    a61Qualified += 1
+                                else if not scoreGate
+                                    a61RejectedScore += 1
+                                else if not structureGate or not displacementGate or (a6RequireChain and not a6Chain)
+                                    a61RejectedStructure += 1
+                                else if a6Coverage < a6MinRegimeCoverage
+                                    a61RejectedCoverage += 1
+                                else if not stopGate or not objectiveGate or na(atr) or atr <= 0
+                                    a61RejectedRisk += 1
+                                else
+                                    a61RejectedLifecycle += 1
 
-                    if intersects and scoreValue > researchBestScore
-                        researchBestScore := scoreValue
-                        latestCandidateScore := scoreValue
-                        latestCandidateCategories := categoryValue
-                        latestCandidateBreakdown := breakdownValue
-                        latestCandidateZone := f_timeframe_label(zoneValue.sourceTf) + " " + zoneValue.zoneType
-                        latestCandidateReason := liveQualified ? "LIVE QUALIFIED" : not scoreGate ? "Score/categories" : not structureGate ? "No structure" : not displacementGate ? "No displacement" : not touchGate ? "Touch limit" : not stopGate ? "Stop invalid" : not objectiveGate ? "Objective too close" : not inSignalWindow ? "Outside signal window" : "Lifecycle gate"
+                        if intersects and scoreValue > researchBestScore
+                            researchBestScore := scoreValue
+                            latestCandidateScore := scoreValue
+                            latestCandidateCategories := categoryValue
+                            latestCandidateBreakdown := breakdownValue
+                            latestCandidateZone := f_timeframe_label(zoneValue.sourceTf) + " " + zoneValue.zoneType
+                            latestCandidateReason := liveQualified ? "LIVE QUALIFIED" : not scoreGate ? "Score/categories" : not structureGate ? "No structure" : not displacementGate ? "No displacement" : a6RequireChain and not a6Chain ? "No ordered chain" : a6Coverage < a6MinRegimeCoverage ? "HTF coverage" : not touchGate ? "Touch limit" : not stopGate ? "Stop invalid" : not objectiveGate ? "Objective too close" : not inSignalWindow ? "Outside signal window" : "Lifecycle gate"
 
-                    bool researchCandidate = RESEARCH_BUILD and intersects and scoreValue >= researchCandidateMinimum
-                    if researchCandidate and not zoneValue.candidateCounted
-                        researchCandidateEvent := true
-                        detectedCandidateCount += 1
-                        zoneValue.candidateCounted := true
+                        bool researchCandidate = RESEARCH_BUILD and a6SignalWindow and intersects and scoreValue >= researchCandidateMinimum
+                        if researchCandidate and not zoneValue.candidateCounted
+                            researchCandidateEvent := true
+                            detectedCandidateCount += 1
+                            zoneValue.candidateCounted := true
 
-                    if liveQualified and scoreValue > bestScore
-                        bestZoneIndex := i
-                        bestScore := scoreValue
-                        bestCategories := categoryValue
-                        bestBreakdown := breakdownValue
-                        bestStructureRecent := structureRecentValue
-                        bestDisplacementRecent := displacementRecentValue
-                        bestStop := stopValue
-                        bestRisk := riskValue
-                        bestObjectivePrice := na(objectiveDistance) ? na : (zoneValue.direction == DIR_BULL ? close + objectiveDistance : close - objectiveDistance)
+                        if liveQualified and scoreValue > bestScore
+                            bestZoneIndex := i
+                            bestScore := scoreValue
+                            bestCategories := categoryValue
+                            bestBreakdown := breakdownValue
+                            bestStructureRecent := structureRecentValue
+                            bestDisplacementRecent := displacementRecentValue
+                            bestStop := stopValue
+                            bestRisk := riskValue
+                            bestObjectivePrice := na(objectiveDistance) ? na : (zoneValue.direction == DIR_BULL ? close + objectiveDistance : close - objectiveDistance)
 
 if barstate.isconfirmed and not na(bestZoneIndex) and f_active_trade_count() < maximumActiveTrades
     Zone sourceZone = array.get(zones, bestZoneIndex)
     int entryTimeValue = time_close
-    int plannedEnd = entryTimeValue + tradeDurationMinutes * 60 * 1000
+    int plannedEnd = entryTimeValue + int(math.floor(tradeDurationMinutes / chartMinutes)) * chartMinutes * 60000
     float entryValue = close
     float target1Value = sourceZone.direction == DIR_BULL ? entryValue + bestRisk : entryValue - bestRisk
     float target15Value = sourceZone.direction == DIR_BULL ? entryValue + bestRisk * 1.5 : entryValue - bestRisk * 1.5
@@ -1277,20 +1433,20 @@ if barstate.isconfirmed and not na(bestZoneIndex) and f_active_trade_count() < m
     string evidenceText = f_timeframe_label(sourceZone.sourceTf) + " " + sourceZone.zoneType + " · " + bestBreakdown + objectiveText
     string tradeId = "MFS|" + str.tostring(time) + "|" + str.tostring(bar_index)
 
-    box setupBoxValue = box.new(entryTimeValue, sourceZone.top, plannedEnd, sourceZone.bottom, xloc = xloc.bar_time, bgcolor = color.new(setupColor, setupZoneTransparency), border_color = color.new(setupColor, 100), force_overlay = true)
-    box riskBoxValue = box.new(entryTimeValue, math.max(entryValue, bestStop), plannedEnd, math.min(entryValue, bestStop), xloc = xloc.bar_time, bgcolor = color.new(riskColor, riskTransparency), border_color = color.new(riskColor, 100), force_overlay = true)
-    box reward1Value = box.new(entryTimeValue, math.max(entryValue, target1Value), plannedEnd, math.min(entryValue, target1Value), xloc = xloc.bar_time, bgcolor = color.new(rewardColor, reward1Transparency), border_color = color.new(rewardColor, 100), force_overlay = true)
-    box reward15Value = box.new(entryTimeValue, math.max(target1Value, target15Value), plannedEnd, math.min(target1Value, target15Value), xloc = xloc.bar_time, bgcolor = color.new(rewardColor, reward15Transparency), border_color = color.new(rewardColor, 100), force_overlay = true)
-    box reward2Value = box.new(entryTimeValue, math.max(target15Value, target2Value), plannedEnd, math.min(target15Value, target2Value), xloc = xloc.bar_time, bgcolor = color.new(rewardColor, reward2Transparency), border_color = color.new(rewardColor, 100), force_overlay = true)
-    line stopLineValue = line.new(entryTimeValue, bestStop, plannedEnd, bestStop, xloc = xloc.bar_time, color = stopColor, width = lineWidth, force_overlay = true)
-    line target1LineValue = line.new(entryTimeValue, target1Value, plannedEnd, target1Value, xloc = xloc.bar_time, color = targetColor, width = lineWidth, style = line.style_dotted, force_overlay = true)
-    line target15LineValue = line.new(entryTimeValue, target15Value, plannedEnd, target15Value, xloc = xloc.bar_time, color = targetColor, width = lineWidth, style = line.style_dotted, force_overlay = true)
-    line target2LineValue = line.new(entryTimeValue, target2Value, plannedEnd, target2Value, xloc = xloc.bar_time, color = targetColor, width = lineWidth, style = line.style_dotted, force_overlay = true)
-    label signalLabelValue = label.new(entryTimeValue, entryValue, signalText, xloc = xloc.bar_time, style = sourceZone.direction == DIR_BULL ? label.style_label_up : label.style_label_down, color = color.new(signalColor, 5), textcolor = textColor, size = f_label_size(labelSizeInput), tooltip = evidenceText, force_overlay = true)
-    label stopLabelValue = label.new(plannedEnd, bestStop, "STOP", xloc = xloc.bar_time, style = label.style_label_left, color = color.new(color.black, 100), textcolor = stopColor, size = f_label_size(labelSizeInput), force_overlay = true)
-    label target1LabelValue = label.new(plannedEnd, target1Value, "1R", xloc = xloc.bar_time, style = label.style_label_left, color = color.new(color.black, 100), textcolor = targetColor, size = f_label_size(labelSizeInput), force_overlay = true)
-    label target15LabelValue = label.new(plannedEnd, target15Value, "1.5R", xloc = xloc.bar_time, style = label.style_label_left, color = color.new(color.black, 100), textcolor = targetColor, size = f_label_size(labelSizeInput), force_overlay = true)
-    label target2LabelValue = label.new(plannedEnd, target2Value, "2R", xloc = xloc.bar_time, style = label.style_label_left, color = color.new(color.black, 100), textcolor = targetColor, size = f_label_size(labelSizeInput), force_overlay = true)
+    box setupBoxValue = a6Objects ? box.new(entryTimeValue, sourceZone.top, plannedEnd, sourceZone.bottom, xloc = xloc.bar_time, bgcolor = color.new(setupColor, setupZoneTransparency), border_color = color.new(setupColor, 100), force_overlay = true) : na
+    box riskBoxValue = a6Objects ? box.new(entryTimeValue, math.max(entryValue, bestStop), plannedEnd, math.min(entryValue, bestStop), xloc = xloc.bar_time, bgcolor = color.new(riskColor, riskTransparency), border_color = color.new(riskColor, 100), force_overlay = true) : na
+    box reward1Value = a6Objects ? box.new(entryTimeValue, math.max(entryValue, target1Value), plannedEnd, math.min(entryValue, target1Value), xloc = xloc.bar_time, bgcolor = color.new(rewardColor, reward1Transparency), border_color = color.new(rewardColor, 100), force_overlay = true) : na
+    box reward15Value = a6Objects ? box.new(entryTimeValue, math.max(target1Value, target15Value), plannedEnd, math.min(target1Value, target15Value), xloc = xloc.bar_time, bgcolor = color.new(rewardColor, reward15Transparency), border_color = color.new(rewardColor, 100), force_overlay = true) : na
+    box reward2Value = a6Objects ? box.new(entryTimeValue, math.max(target15Value, target2Value), plannedEnd, math.min(target15Value, target2Value), xloc = xloc.bar_time, bgcolor = color.new(rewardColor, reward2Transparency), border_color = color.new(rewardColor, 100), force_overlay = true) : na
+    line stopLineValue = a6Objects ? line.new(entryTimeValue, bestStop, plannedEnd, bestStop, xloc = xloc.bar_time, color = stopColor, width = lineWidth, force_overlay = true) : na
+    line target1LineValue = a6Objects ? line.new(entryTimeValue, target1Value, plannedEnd, target1Value, xloc = xloc.bar_time, color = targetColor, width = lineWidth, style = line.style_dotted, force_overlay = true) : na
+    line target15LineValue = a6Objects ? line.new(entryTimeValue, target15Value, plannedEnd, target15Value, xloc = xloc.bar_time, color = targetColor, width = lineWidth, style = line.style_dotted, force_overlay = true) : na
+    line target2LineValue = a6Objects ? line.new(entryTimeValue, target2Value, plannedEnd, target2Value, xloc = xloc.bar_time, color = targetColor, width = lineWidth, style = line.style_dotted, force_overlay = true) : na
+    label signalLabelValue = a6Objects ? label.new(entryTimeValue, entryValue, signalText, xloc = xloc.bar_time, style = sourceZone.direction == DIR_BULL ? label.style_label_up : label.style_label_down, color = color.new(signalColor, 5), textcolor = textColor, size = f_label_size(labelSizeInput), tooltip = evidenceText, force_overlay = true) : na
+    label stopLabelValue = a6Objects ? label.new(plannedEnd, bestStop, "STOP", xloc = xloc.bar_time, style = label.style_label_left, color = color.new(color.black, 100), textcolor = stopColor, size = f_label_size(labelSizeInput), force_overlay = true) : na
+    label target1LabelValue = a6Objects ? label.new(plannedEnd, target1Value, "1R", xloc = xloc.bar_time, style = label.style_label_left, color = color.new(color.black, 100), textcolor = targetColor, size = f_label_size(labelSizeInput), force_overlay = true) : na
+    label target15LabelValue = a6Objects ? label.new(plannedEnd, target15Value, "1.5R", xloc = xloc.bar_time, style = label.style_label_left, color = color.new(color.black, 100), textcolor = targetColor, size = f_label_size(labelSizeInput), force_overlay = true) : na
+    label target2LabelValue = a6Objects ? label.new(plannedEnd, target2Value, "2R", xloc = xloc.bar_time, style = label.style_label_left, color = color.new(color.black, 100), textcolor = targetColor, size = f_label_size(labelSizeInput), force_overlay = true) : na
 
     Trade newTrade = Trade.new(
          id = tradeId,
@@ -1313,6 +1469,8 @@ if barstate.isconfirmed and not na(bestZoneIndex) and f_active_trade_count() < m
          target2 = target2Value,
          target1Hit = false,
          target15Hit = false,
+         mfeR = 0.0,
+         maeR = 0.0,
          setupBox = setupBoxValue,
          riskBox = riskBoxValue,
          reward1Box = reward1Value,
@@ -1347,56 +1505,93 @@ if barstate.isconfirmed and not na(bestZoneIndex) and f_active_trade_count() < m
     if enableAlerts and alertSignals
         f_send_json("signal", tradeId, sourceZone.direction, sourceZone.zoneType, bestScore, entryValue, evidenceText)
 
+while array.size(zones) > MAX_ZONES
+    int a6ZoneRemoval = 0
+    for a6j = 0 to array.size(zones) - 1
+        if array.get(zones, a6j).state != Z_ACTIVE
+            a6ZoneRemoval := a6j
+            break
+    Zone oldZone = array.remove(zones, a6ZoneRemoval)
+    if oldZone.state == Z_ACTIVE
+        a6ZoneEvictions += 1
+    f_delete_zone_drawings(oldZone)
+
 if barstate.isconfirmed and array.size(trades) > 0
     for i = array.size(trades) - 1 to 0
         Trade tradeValue = array.get(trades, i)
         if tradeValue.state == T_ACTIVE and bar_index > tradeValue.entryBar
-            bool stopHit = tradeValue.direction == DIR_BULL ? low <= tradeValue.stopPrice : high >= tradeValue.stopPrice
-            bool target2HitNow = tradeValue.direction == DIR_BULL ? high >= tradeValue.target2 : low <= tradeValue.target2
-            bool target15HitNow = tradeValue.direction == DIR_BULL ? high >= tradeValue.target15 : low <= tradeValue.target15
-            bool target1HitNow = tradeValue.direction == DIR_BULL ? high >= tradeValue.target1 : low <= tradeValue.target1
-            if stopHit
+            float a6Risk = math.abs(tradeValue.entryPrice - tradeValue.stopPrice)
+            bool a6Long = tradeValue.direction == DIR_BULL
+            bool a6Gap = na(time_close[1]) or time != time_close[1] or time_close > tradeValue.plannedEndTime or na(open) or na(high) or na(low) or na(close)
+            bool a6OpenStop = a6Long ? open <= tradeValue.stopPrice : open >= tradeValue.stopPrice
+            bool a6OpenTarget = a6Long ? open >= tradeValue.target2 : open <= tradeValue.target2
+            bool stopHit = a6Long ? low <= tradeValue.stopPrice : high >= tradeValue.stopPrice
+            bool target2HitNow = a6Long ? high >= tradeValue.target2 : low <= tradeValue.target2
+            bool target15HitNow = a6Long ? high >= tradeValue.target15 : low <= tradeValue.target15
+            bool target1HitNow = a6Long ? high >= tradeValue.target1 : low <= tradeValue.target1
+            float a6Exit = na
+            string a6Outcome = ""
+            if a6Gap or a6Risk <= 0
+                tradeValue.state := T_CENSORED
+                tradeValue.terminalTime := time_close[1]
+                a6Censored += 1
+                a6Outcome := "GAP / CENSORED"
+            else if a6OpenStop or (stopHit and not a6OpenTarget)
+                if stopHit and target2HitNow and not a6OpenStop
+                    a6Ambiguous += 1
                 tradeValue.state := T_STOPPED
-                tradeValue.terminalTime := time_close
-                f_set_trade_end(tradeValue, time_close)
-                f_fade_trade(tradeValue)
-                tradeValue.outcomeLabel := label.new(time_close, tradeValue.stopPrice, "× -1R", xloc = xloc.bar_time, style = label.style_label_left, color = color.new(stopColor, 10), textcolor = textColor, size = f_label_size(labelSizeInput), force_overlay = true)
+                a6Exit := a6OpenStop ? open : tradeValue.stopPrice
                 stoppedCount += 1
                 if RESEARCH_BUILD
-                    int scoreBucket = f_score_bucket(tradeValue.score)
-                    array.set(researchBucketStops, scoreBucket, array.get(researchBucketStops, scoreBucket) + 1)
+                    int a6Bucket = f_score_bucket(tradeValue.score)
+                    array.set(researchBucketStops, a6Bucket, array.get(researchBucketStops, a6Bucket) + 1)
                 stopEvent := true
+                a6Outcome := "STOP"
                 if enableAlerts and alertStops
-                    f_send_json("stop", tradeValue.id, tradeValue.direction, tradeValue.zoneType, tradeValue.score, tradeValue.stopPrice, tradeValue.evidence)
-            else if target2HitNow
+                    f_send_json("stop", tradeValue.id, tradeValue.direction, tradeValue.zoneType, tradeValue.score, a6Exit, tradeValue.evidence)
+            else if target2HitNow or a6OpenTarget
+                tradeValue.state := T_COMPLETED
+                a6Exit := tradeValue.target2
                 tradeValue.target1Hit := true
                 tradeValue.target15Hit := true
-                tradeValue.state := T_COMPLETED
-                tradeValue.terminalTime := time_close
-                f_set_trade_end(tradeValue, time_close)
-                f_fade_trade(tradeValue)
-                tradeValue.outcomeLabel := label.new(time_close, tradeValue.target2, "✓ +2R", xloc = xloc.bar_time, style = label.style_label_left, color = color.new(targetColor, 12), textcolor = panelColor, size = f_label_size(labelSizeInput), force_overlay = true)
                 winnerCount += 1
                 if RESEARCH_BUILD
-                    int scoreBucket = f_score_bucket(tradeValue.score)
-                    array.set(researchBucketWins, scoreBucket, array.get(researchBucketWins, scoreBucket) + 1)
+                    int a6Bucket = f_score_bucket(tradeValue.score)
+                    array.set(researchBucketWins, a6Bucket, array.get(researchBucketWins, a6Bucket) + 1)
                 targetEvent := true
+                a6Outcome := "2R TARGET"
                 if enableAlerts and alertTargets
-                    f_send_json("target_2r", tradeValue.id, tradeValue.direction, tradeValue.zoneType, tradeValue.score, tradeValue.target2, tradeValue.evidence)
+                    f_send_json("target_2r", tradeValue.id, tradeValue.direction, tradeValue.zoneType, tradeValue.score, a6Exit, tradeValue.evidence)
             else
-                if target15HitNow
-                    tradeValue.target15Hit := true
-                    tradeValue.target1Hit := true
-                else if target1HitNow
-                    tradeValue.target1Hit := true
-                if time_close >= tradeValue.plannedEndTime
+                tradeValue.mfeR := math.max(tradeValue.mfeR, (a6Long ? high - tradeValue.entryPrice : tradeValue.entryPrice - low) / a6Risk)
+                tradeValue.maeR := math.max(tradeValue.maeR, (a6Long ? tradeValue.entryPrice - low : high - tradeValue.entryPrice) / a6Risk)
+                tradeValue.target1Hit := tradeValue.target1Hit or target1HitNow
+                tradeValue.target15Hit := tradeValue.target15Hit or target15HitNow
+                if time_close == tradeValue.plannedEndTime
                     tradeValue.state := T_EXPIRED
-                    tradeValue.terminalTime := tradeValue.plannedEndTime
-                    f_set_trade_end(tradeValue, tradeValue.plannedEndTime)
-                    f_fade_trade(tradeValue)
-                    string timeText = tradeValue.target15Hit ? "TIME +1.5R" : tradeValue.target1Hit ? "TIME +1R" : "TIME"
-                    float timeY = tradeValue.target15Hit ? tradeValue.target15 : tradeValue.target1Hit ? tradeValue.target1 : tradeValue.entryPrice
-                    tradeValue.outcomeLabel := label.new(tradeValue.plannedEndTime, timeY, timeText, xloc = xloc.bar_time, style = label.style_label_left, color = color.new(neutralColor, 20), textcolor = textColor, size = f_label_size(labelSizeInput), force_overlay = true)
+                    a6Exit := close
+                    a6Expired += 1
+                    a6Outcome := "TIME"
+            if f_trade_terminal(tradeValue.state)
+                if tradeValue.state != T_CENSORED
+                    tradeValue.terminalTime := time_close
+                    float a6Gross = tradeValue.direction * (a6Exit - tradeValue.entryPrice) / a6Risk
+                    float a6Net = a6Gross - a6CostTicks * syminfo.mintick / a6Risk
+                    tradeValue.mfeR := math.max(tradeValue.mfeR, a6Gross)
+                    tradeValue.maeR := math.max(tradeValue.maeR, -a6Gross)
+                    a6Resolved += 1
+                    a6NetSum += a6Net
+                    a6MfeSum += tradeValue.mfeR
+                    a6MaeSum += tradeValue.maeR
+                    if RESEARCH_BUILD
+                        int a6Bucket = f_score_bucket(tradeValue.score)
+                        array.set(a6BucketResolved, a6Bucket, array.get(a6BucketResolved, a6Bucket) + 1)
+                        array.set(a6BucketNet, a6Bucket, array.get(a6BucketNet, a6Bucket) + a6Net)
+                    a6Outcome += " " + str.tostring(a6Net, "#.##") + " net R"
+                f_set_trade_end(tradeValue, tradeValue.terminalTime)
+                f_fade_trade(tradeValue)
+                if a6Objects
+                    tradeValue.outcomeLabel := label.new(tradeValue.terminalTime, na(a6Exit) ? tradeValue.entryPrice : a6Exit, a6Outcome, xloc = xloc.bar_time, style = label.style_label_left, color = color.new(neutralColor, 20), textcolor = textColor, size = f_label_size(labelSizeInput), force_overlay = true)
 
         if f_trade_terminal(tradeValue.state)
             int retentionMs = (showPastTrades ? pastTradeRetentionHours * 60 : completedRetentionMinutes) * 60 * 1000
@@ -1405,10 +1600,17 @@ if barstate.isconfirmed and array.size(trades) > 0
                 array.remove(trades, i)
 
 while array.size(trades) > maximumRetainedTrades
-    Trade oldTrade = array.shift(trades)
+    int a6Removal = na
+    for a6i = 0 to array.size(trades) - 1
+        if f_trade_terminal(array.get(trades, a6i).state)
+            a6Removal := a6i
+            break
+    if na(a6Removal)
+        break
+    Trade oldTrade = array.remove(trades, a6Removal)
     f_delete_trade_drawings(oldTrade)
 
-if barstate.islast and array.size(zones) > 0
+if a6Objects and barstate.islast and array.size(zones) > 0
     int shownZones = 0
     for i = array.size(zones) - 1 to 0
         Zone zoneValue = array.get(zones, i)
@@ -1453,7 +1655,7 @@ if barstate.islast and array.size(zones) > 0
         else if not na(zoneValue.zoneBox) or not na(zoneValue.zoneLabel)
             f_delete_zone_drawings(zoneValue)
 
-if barstate.islast and array.size(liquidityPools) > 0
+if a6Objects and barstate.islast and array.size(liquidityPools) > 0
     int shownPools = 0
     for i = array.size(liquidityPools) - 1 to 0
         LiquidityPool poolValue = array.get(liquidityPools, i)
@@ -1482,19 +1684,72 @@ if barstate.islast and array.size(liquidityPools) > 0
         else if not na(poolValue.poolLine) or not na(poolValue.poolLabel)
             f_delete_pool_drawings(poolValue)
 
-if RESEARCH_BUILD and showRejectedCandidates and barstate.isconfirmed and researchCandidateEvent and not na(latestCandidateScore) and latestCandidateScore >= researchCandidateMinimum and latestCandidateReason != "LIVE QUALIFIED"
+if a6Objects and RESEARCH_BUILD and showRejectedCandidates and barstate.isconfirmed and researchCandidateEvent and not na(latestCandidateScore) and latestCandidateScore >= researchCandidateMinimum and latestCandidateReason != "LIVE QUALIFIED"
     label candidateLabel = label.new(time_close, close, "BUILDING · " + str.tostring(latestCandidateScore) + "\n" + latestCandidateReason, xloc = xloc.bar_time, style = label.style_label_left, color = color.new(pendingColor, 78), textcolor = textColor, size = f_label_size(researchLabelSizeInput), tooltip = latestCandidateZone + "\n" + latestCandidateBreakdown, force_overlay = true)
     array.push(researchCandidateLabels, candidateLabel)
     while array.size(researchCandidateLabels) > 80
         label.delete(array.shift(researchCandidateLabels))
 
+float a6LatestEntry = na
+float a6LatestStop = na
+float a6LatestTarget = na
+if array.size(trades) > 0
+    for a6i = array.size(trades) - 1 to 0
+        Trade a6Trade = array.get(trades, a6i)
+        if a6Trade.state == T_ACTIVE
+            a6LatestEntry := a6Trade.entryPrice
+            a6LatestStop := a6Trade.stopPrice
+            a6LatestTarget := a6Trade.target2
+            break
+plot(a6Objects ? na : a6LatestEntry, "Active setup entry (latest)", color = informationColor, style = plot.style_linebr)
+plot(a6Objects ? na : a6LatestStop, "Active setup stop (latest)", color = stopColor, style = plot.style_linebr)
+plot(a6Objects ? na : a6LatestTarget, "Active setup 2R (latest)", color = targetColor, style = plot.style_linebr)
+plotshape(not a6Objects and buySignalEvent, title = "BUY marker", style = shape.triangleup, location = location.belowbar, color = bullishSignalColor, size = size.tiny)
+plotshape(not a6Objects and sellSignalEvent, title = "SELL marker", style = shape.triangledown, location = location.abovebar, color = bearishSignalColor, size = size.tiny)
+plotshape(a61Markers and a61CandidateMarker and not buySignalEvent and not sellSignalEvent, title = "A6.1 diagnostic trigger (not a signal)", style = shape.circle, location = location.belowbar, color = warningColor, size = size.tiny)
+plot(a61Highest, "A6.1 highest evaluated score", display = display.data_window)
+plot(a61PeakRthCoverage * 100, "A6.1 peak evaluated RTH HTF %", display = display.data_window)
+plot(a61Status5, "A6.1 5m HTF state", display = display.data_window)
+plot(a61Ready5, "A6.1 5m raw readiness code", display = display.data_window)
+plot(a61Age5, "A6.1 5m held age minutes", display = display.data_window)
+plot(na(a6Close5) ? na : (time - a6Close5) / 60000.0, "A6.1 5m raw source age minutes", display = display.data_window)
+plot(a61Status15, "A6.1 15m HTF state", display = display.data_window)
+plot(a61Ready15, "A6.1 15m raw readiness code", display = display.data_window)
+plot(a61Age15, "A6.1 15m held age minutes", display = display.data_window)
+plot(na(a6Close15) ? na : (time - a6Close15) / 60000.0, "A6.1 15m raw source age minutes", display = display.data_window)
+plot(a61Status30, "A6.1 30m HTF state", display = display.data_window)
+plot(a61Ready30, "A6.1 30m raw readiness code", display = display.data_window)
+plot(a61Age30, "A6.1 30m held age minutes", display = display.data_window)
+plot(na(a6Close30) ? na : (time - a6Close30) / 60000.0, "A6.1 30m raw source age minutes", display = display.data_window)
+plot(a61Status60, "A6.1 60m HTF state", display = display.data_window)
+plot(a61Ready60, "A6.1 60m raw readiness code", display = display.data_window)
+plot(a61Age60, "A6.1 60m held age minutes", display = display.data_window)
+plot(na(a6Close60) ? na : (time - a6Close60) / 60000.0, "A6.1 60m raw source age minutes", display = display.data_window)
+plot(a61Status240, "A6.1 240m HTF state", display = display.data_window)
+plot(a61Ready240, "A6.1 240m raw readiness code", display = display.data_window)
+plot(a61Age240, "A6.1 240m held age minutes", display = display.data_window)
+plot(na(a6Close240) ? na : (time - a6Close240) / 60000.0, "A6.1 240m raw source age minutes", display = display.data_window)
+plot(a6Coverage * 100, "A6 HTF weight coverage %", display = display.data_window)
+plot(a6Resolved, "A6 resolved modeled outcomes", display = display.data_window)
+plot(a6Censored, "A6 censored observations", display = display.data_window)
+plot(liveSignalCount, "A6 confirmed setup count", display = display.data_window)
+plot(f_active_trade_count(), "A6 active modeled setups", display = display.data_window)
+plot(winnerCount, "A6 resolved 2R targets", display = display.data_window)
+plot(stoppedCount, "A6 modeled stops", display = display.data_window)
+plot(a6Expired, "A6 modeled time exits", display = display.data_window)
+plot(a6Ambiguous, "A6 ambiguous stop/2R bars", display = display.data_window)
+plot(a6ZoneEvictions, "A6 active zone capacity evictions", display = display.data_window)
+plot(a6Resolved > 0 ? a6NetSum / a6Resolved : na, "A6 mean modeled net R", display = display.data_window)
+plot(a6Resolved > 0 ? a6MfeSum / a6Resolved : na, "A6 mean observed MFE lower bound R", display = display.data_window)
+plot(a6Resolved > 0 ? a6MaeSum / a6Resolved : na, "A6 mean observed MAE lower bound R", display = display.data_window)
+
 bool setupDataStale = barstate.islast and timenow > time_close + math.max(60 * 60 * 1000, int(timeframe.in_seconds() * 1000.0 * 4.0))
 string setupDataState = setupDataStale ? "STALE / CLOSED" : barstate.isrealtime and not barstate.isconfirmed ? "LIVE" : "CONFIRMED"
-string engineText = engineSupported ? "READY" : supportedSymbol ? "CHECK TIMEFRAME" : "CHECK SYMBOL"
+string engineText = not indicatorEnabled ? "DISABLED" : engineSupported ? "READY" : supportedTimeframe ? "CHECK SYMBOL" : "CHECK TIMEFRAME"
 string latestText = na(latestCandidateScore) ? "—" : str.tostring(latestCandidateScore) + " · " + latestCandidateZone
 string regimeText = f_regime_text(weightedRegimeScore)
 
-var table regimePanel = table.new(position.top_right, 2, 7, bgcolor = color.new(panelColor, 8), frame_color = color.new(borderColor, 25), frame_width = 1, border_color = color.new(borderColor, 78), border_width = 1)
+var table regimePanel = table.new(position.top_right, 2, 8, bgcolor = color.new(panelColor, 8), frame_color = color.new(borderColor, 25), frame_width = 1, border_color = color.new(borderColor, 78), border_width = 1)
 if barstate.islast
     panelSize = f_label_size(panelTextSizeInput)
     color invisible = color.new(panelColor, 100)
@@ -1518,6 +1773,57 @@ if barstate.islast
     table.cell(regimePanel, 1, 5, latestText, text_color = fg, text_size = panelSize, text_halign = text.align_right)
     table.cell(regimePanel, 0, 6, "Data", text_color = muted, text_size = panelSize)
     table.cell(regimePanel, 1, 6, setupDataState, text_color = visible ? (setupDataStale ? warningColor : textColor) : color.new(textColor, 100), text_size = panelSize, text_halign = text.align_right)
+    table.cell(regimePanel, 0, 7, "HTF coverage", text_color = muted, text_size = panelSize)
+    table.cell(regimePanel, 1, 7, str.tostring(a6Coverage * 100, "#") + "%", text_color = fg, text_size = panelSize)
+
+f_a61_state(int code) =>
+    code == 1 ? "RAW" : code == 2 ? "HELD" : code == 3 ? "EXPIRED" : code == 4 ? "FUTURE TS" : code == 5 ? "INPUT N/A" : code == 6 ? "OFF" : code == 7 ? "OLD TS" : "MISSING"
+f_a61_cell(table t, int row, string key, string value) =>
+    table.cell(t, 0, row, key, text_color = textColor, text_size = size.small)
+    table.cell(t, 1, row, value, text_color = textColor, text_size = size.small)
+var table a61Panel = table.new(position.middle_right, 2, 15, bgcolor = panelColor)
+if barstate.islast and a61Diag
+    int activeZonesNow = 0
+    if array.size(zones) > 0
+        for j = 0 to array.size(zones) - 1
+            if array.get(zones, j).state == Z_ACTIVE
+                activeZonesNow += 1
+    int rejected = a61RejectedScore + a61RejectedStructure + a61RejectedRisk + a61RejectedCoverage + a61RejectedLifecycle
+    bool accounting = a61Triggers == rejected + a61Qualified and liveSignalCount <= a61Qualified
+    f_a61_cell(a61Panel, 0, "A6.1 diagnostic", a61Preset)
+    f_a61_cell(a61Panel, 1, "Registry / active", str.tostring(array.size(zones)) + " / " + str.tostring(activeZonesNow))
+    f_a61_cell(a61Panel, 2, "Touches / scored", str.tostring(a61Touches) + " / " + str.tostring(a61Scored))
+    f_a61_cell(a61Panel, 3, "Entry triggers", str.tostring(a61Triggers))
+    f_a61_cell(a61Panel, 4, "Reject score / structure", str.tostring(a61RejectedScore) + " / " + str.tostring(a61RejectedStructure))
+    f_a61_cell(a61Panel, 5, "Reject risk / HTF", str.tostring(a61RejectedRisk) + " / " + str.tostring(a61RejectedCoverage))
+    f_a61_cell(a61Panel, 6, "Reject lifecycle", str.tostring(a61RejectedLifecycle))
+    f_a61_cell(a61Panel, 7, "Qualified / selected", str.tostring(a61Qualified) + " / " + str.tostring(liveSignalCount))
+    f_a61_cell(a61Panel, 8, "Highest / accounting", (na(a61Highest) ? "n/a" : str.tostring(a61Highest)) + " / " + (a61Triggers == 0 ? "NO SAMPLE" : accounting ? "PASS" : "CHECK"))
+    f_a61_cell(a61Panel, 9, "Peak RTH HTF", na(a61PeakRthCoverage) ? "n/a" : str.tostring(a61PeakRthCoverage * 100, "#") + "% (" + str.tostring(a61RthSamples) + " bars)")
+    f_a61_cell(a61Panel, 10, "5m HTF / input", f_a61_state(a61Status5) + " / " + (na(a61Ready5) ? "n/a" : str.tostring(a61Ready5)))
+    f_a61_cell(a61Panel, 11, "15m HTF / input", f_a61_state(a61Status15) + " / " + (na(a61Ready15) ? "n/a" : str.tostring(a61Ready15)))
+    f_a61_cell(a61Panel, 12, "30m HTF / input", f_a61_state(a61Status30) + " / " + (na(a61Ready30) ? "n/a" : str.tostring(a61Ready30)))
+    f_a61_cell(a61Panel, 13, "60m HTF / input", f_a61_state(a61Status60) + " / " + (na(a61Ready60) ? "n/a" : str.tostring(a61Ready60)))
+    f_a61_cell(a61Panel, 14, "240m HTF / input", f_a61_state(a61Status240) + " / " + (na(a61Ready240) ? "n/a" : str.tostring(a61Ready240)))
+var table a6ResearchPanel = table.new(position.bottom_right, 4, 8, bgcolor = panelColor)
+if barstate.islast and RESEARCH_BUILD and a6ShowResearch
+    table.cell(a6ResearchPanel, 0, 0, "Score", text_color = textColor)
+    table.cell(a6ResearchPanel, 1, 0, "Signals", text_color = textColor)
+    table.cell(a6ResearchPanel, 2, 0, "Resolved", text_color = textColor)
+    table.cell(a6ResearchPanel, 3, 0, "Mean net R", text_color = textColor)
+    for a6b = 0 to 4
+        int a6N = array.get(a6BucketResolved, a6b)
+        string a6Band = a6b == 0 ? "<60" : a6b == 4 ? "90–100" : str.tostring(50 + a6b * 10) + "–" + str.tostring(59 + a6b * 10)
+        table.cell(a6ResearchPanel, 0, a6b + 1, a6Band, text_color = textColor)
+        table.cell(a6ResearchPanel, 1, a6b + 1, str.tostring(array.get(researchBucketSignals, a6b)), text_color = textColor)
+        table.cell(a6ResearchPanel, 2, a6b + 1, str.tostring(a6N), text_color = textColor)
+        table.cell(a6ResearchPanel, 3, a6b + 1, a6N > 0 ? str.tostring(array.get(a6BucketNet, a6b) / a6N, "#.##") : "n/a", text_color = textColor)
+    table.cell(a6ResearchPanel, 0, 6, "Censored / dual hit", text_color = warningColor)
+    table.cell(a6ResearchPanel, 1, 6, str.tostring(a6Censored), text_color = textColor)
+    table.cell(a6ResearchPanel, 2, 6, str.tostring(a6Ambiguous), text_color = textColor)
+    bool a6CountsOk = liveSignalCount == a6Resolved + a6Censored + f_active_trade_count() and array.sum(a6BucketResolved) == a6Resolved and array.sum(researchBucketSignals) == liveSignalCount
+    table.cell(a6ResearchPanel, 0, 7, "Count integrity", text_color = textColor)
+    table.cell(a6ResearchPanel, 1, 7, a6CountsOk ? "PASS" : "CHECK", text_color = a6CountsOk ? bullishSignalColor : warningColor)
 
 alertcondition(enableAlerts and alertSignals and buySignalEvent, "Meridian BUY", "Meridian Futures Setups produced a confirmed BUY signal.")
 alertcondition(enableAlerts and alertSignals and sellSignalEvent, "Meridian SELL", "Meridian Futures Setups produced a confirmed SELL signal.")

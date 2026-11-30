@@ -4,6 +4,10 @@ All notable repository and public-script changes are recorded here.
 
 ## [Unreleased]
 
+- A6.1 preview: bounded request and chart history, performance presets, immutable zone authority cache, HTF readiness and candidate-accounting diagnostics.
+
+- A6 preview: causal setup qualification, bounded evaluation, confirmed HTF coverage, conservative modeled outcomes and compatible rendering.
+
 - A5.1 preview: bounded profile calculations, scalar statistic caches, table/plot compatibility mode, footprint automatic configuration and separate coverage diagnostics.
 
 - A5 analytical preview: strict confirmed-session and IB boundaries, row caps, TPO/estimated volume conservation diagnostics, fixed level handles and separate experimental footprint profile. Platform validation pending.
