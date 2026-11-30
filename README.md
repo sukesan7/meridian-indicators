@@ -69,8 +69,8 @@ Screenshots show earlier builds until the new visual edition is validated and ca
     <td width="50%" align="center"><a href="./docs/indicators/futures-setups.md"><img src="./assets/screenshots/futures-setups.png" alt="Futures Setups on TradingView" width="100%"></a><br><sub><b>Futures Setups</b> · TradingView</sub></td>
   </tr>
   <tr>
-    <td width="50%" align="center"><a href="./docs/indicators/options-levels.md"><img src="./assets/screenshots/options-levels.png" alt="Options Levels on TradingView" width="100%"></a><br><sub><b>Options Levels</b> · TradingView</sub></td>
-    <td width="50%" align="center"><a href="./docs/indicators/options-context.md"><img src="./assets/screenshots/options-context.png" alt="Options Context on TradingView" width="100%"></a><br><sub><b>Options Context</b> · TradingView</sub></td>
+    <td width="50%" align="center"><a href="./docs/indicators/options-levels.md"><img src="./assets/screenshots/options-levels.png" alt="Options Levels on Vela Charts" width="100%"></a><br><sub><b>Options Levels</b> · Vela Charts</sub></td>
+    <td width="50%" align="center"><a href="./docs/indicators/options-context.md"><img src="./assets/screenshots/options-context.png" alt="Options Context on Vela Charts" width="100%"></a><br><sub><b>Options Context</b> · Vela Charts</sub></td>
   </tr>
 </table>
 
