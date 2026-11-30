@@ -20,6 +20,7 @@ const string G_ROWS    = "03 — Profile Rows"
 const string G_DISPLAY = "04 — Profile Display"
 const string G_LEVELS  = "05 — Levels + Structure"
 const string G_VOLUME  = "06 — Estimated Volume Profile"
+const string G_INTEGRITY = "12 — Data Integrity + Research"
 const string G_AMT     = "07 — Auction Classification"
 const string G_IBQUAL  = "08 — Initial Balance Quality"
 const string G_THEME   = "09 — Meridian Theme"
@@ -50,6 +51,16 @@ int maximumRenderedRows = input.int(100, "Maximum rendered rows", minval = 30, m
 int maximumRowsPerBlock = input.int(250, "Maximum rows per TPO block", minval = 50, maxval = 1000, group = G_ROWS,
      tooltip = "Protects the script when a manual row size is too small for a volatile bar or gap.")
 float valueAreaPercent = input.float(70.0, "Value area percentage", minval = 50.0, maxval = 95.0, step = 1.0, group = G_ROWS)
+int a5MaxSessionRows = input.int(600, "Maximum analytical rows per session", minval = 100, maxval = 2000, group = G_INTEGRITY)
+int a5EarlyDate = input.int(0, "Early close date (YYYYMMDD; 0 = off)", minval = 0, group = G_INTEGRITY)
+int a5EarlyHour = input.int(13, "Early close hour", minval = 0, maxval = 23, group = G_INTEGRITY)
+int a5EarlyMinute = input.int(0, "Early close minute", minval = 0, maxval = 59, group = G_INTEGRITY)
+// A5.1 bounded analytics and collection-independent display.
+bool a5Research = input.bool(false, "Show profile integrity research values", group = G_INTEGRITY)
+int a51History = input.int(600, "Recent profile analytics bars (0 = full history)", minval = 0, maxval = 5000, group = G_INTEGRITY)
+string a51Display = input.string("Compatible", "Profile rendering", options = ["Compatible", "Chart objects", "Plots only"], group = G_INTEGRITY)
+bool a51TableMode = a51Display == "Compatible"
+bool a51ObjectMode = a51Display == "Chart objects"
 
 bool showCurrentProfile = input.bool(true, "Show current profile", group = G_DISPLAY)
 bool showPreviousProfile = input.bool(true, "Show previous profile", group = G_DISPLAY)
@@ -192,12 +203,15 @@ f_add_tpo_block(
     int newMaxRow = existingMaxRow
     bool overflow = false
     int rowsTouched = highRow - lowRow + 1
-    if rowsTouched > 0 and rowsTouched <= maximumRowsPerBlock
+    int prospectiveMin = na(existingMinRow) ? lowRow : math.min(existingMinRow, lowRow)
+    int prospectiveMax = na(existingMaxRow) ? highRow : math.max(existingMaxRow, highRow)
+    bool withinBudget = prospectiveMax - prospectiveMin + 1 <= a5MaxSessionRows
+    if rowsTouched > 0 and rowsTouched <= maximumRowsPerBlock and withinBudget
         for row = lowRow to highRow
             countMap.put(row, f_int_get(countMap, row) + 1)
         newMinRow := na(existingMinRow) ? lowRow : math.min(existingMinRow, lowRow)
         newMaxRow := na(existingMaxRow) ? highRow : math.max(existingMaxRow, highRow)
-    else if rowsTouched > maximumRowsPerBlock
+    else
         overflow := true
     [newMinRow, newMaxRow, overflow]
 
@@ -209,7 +223,7 @@ f_add_estimated_volume(
     bool overflow = false
     int rowsTouched = highRow - lowRow + 1
     if rowsTouched > 0 and rowsTouched <= maximumRowsPerBlock
-        float volumePerRow = nz(barVolume, 0.0) / rowsTouched
+        float volumePerRow = barVolume / rowsTouched
         for row = lowRow to highRow
             volumeMap.put(row, f_float_get(volumeMap, row) + volumePerRow)
     else if rowsTouched > maximumRowsPerBlock
@@ -225,7 +239,7 @@ f_tpo_stats(
      int activeLowRow,
      int activeHighRow,
      float vaPercent) =>
-    bool valid = not na(minRow) and not na(maxRow) and maxRow >= minRow and rowSize > 0.0
+    bool valid = not na(minRow) and not na(maxRow) and maxRow >= minRow and maxRow - minRow + 1 <= a5MaxSessionRows and rowSize > 0.0
     int pocRow = int(na)
     int vahRow = int(na)
     int valRow = int(na)
@@ -307,7 +321,7 @@ f_volume_stats(
      int maxRow,
      float rowSize,
      float vaPercent) =>
-    bool valid = not na(minRow) and not na(maxRow) and maxRow >= minRow and rowSize > 0.0 and volumeMap.size() > 0
+    bool valid = not na(minRow) and not na(maxRow) and maxRow >= minRow and maxRow - minRow + 1 <= a5MaxSessionRows and rowSize > 0.0 and volumeMap.size() > 0
     int pocRow = int(na)
     int vahRow = int(na)
     int valRow = int(na)
@@ -344,7 +358,7 @@ f_volume_stats(
     float pocPrice = valid and not na(pocRow) ? f_row_center(pocRow, rowSize) : na
     float vahPrice = valid and not na(vahRow) ? f_row_high(vahRow, rowSize) : na
     float valPrice = valid and not na(valRow) ? f_row_low(valRow, rowSize) : na
-    [valid, pocRow, vahRow, valRow, totalVolume, maximumVolume, pocPrice, vahPrice, valPrice]
+    [valid and totalVolume > 0.0 and not na(pocRow), pocRow, vahRow, valRow, totalVolume, maximumVolume, pocPrice, vahPrice, valPrice]
 
 f_profile_shape(
      map<int, int> countMap,
@@ -360,7 +374,7 @@ f_profile_shape(
     int shapeCode = 0
     string shapeText = "Developing"
     bool doubleDistribution = false
-    if not na(minRow) and not na(maxRow) and not na(pocRow) and maxRow > minRow
+    if not na(minRow) and not na(maxRow) and not na(pocRow) and maxRow > minRow and maxRow - minRow + 1 <= a5MaxSessionRows
         int primaryPeakRow = pocRow
         int primaryPeakCount = f_tpo_count(countMap, primaryPeakRow, includeActive, activeLowRow, activeHighRow)
         int secondaryPeakRow = int(na)
@@ -463,19 +477,39 @@ int blockMinutes = f_block_minutes(blockSizeInput)
 int blockMilliseconds = blockMinutes * 60 * 1000
 float chartSeconds = timeframe.in_seconds()
 int chartMinutes = timeframe.isintraday ? int(math.round(chartSeconds / 60.0)) : 0
-bool supportedTimeframe = timeframe.isintraday and chartMinutes >= 1 and chartMinutes <= maximumChartMinutes and chartMinutes <= blockMinutes
+bool supportedTimeframe = timeframe.isintraday and chartSeconds >= 60 and chartSeconds % 60 == 0 and chartMinutes <= maximumChartMinutes and chartMinutes <= blockMinutes and blockMinutes % math.max(chartMinutes, 1) == 0
 bool standardChart = chart.is_standard
 bool chartWarning = not supportedTimeframe or (requireStandardCandles and not standardChart)
 
-bool inRTH = not na(time(timeframe.period, rthSession, sessionTimezone))
+bool a5InConfiguredSession = not na(time(timeframe.period, rthSession, sessionTimezone))
 int localYear = year(time, sessionTimezone)
 int localMonth = month(time, sessionTimezone)
 int localDay = dayofmonth(time, sessionTimezone)
 int dateKey = localYear * 10000 + localMonth * 100 + localDay
-bool newRTH = inRTH and (bar_index == 0 or not inRTH[1] or dateKey != dateKey[1])
-bool endRTH = not inRTH and inRTH[1]
+int a5SessionOpenHour = int(str.tonumber(str.substring(rthSession, 0, 2)))
+int a5SessionOpenMinute = int(str.tonumber(str.substring(rthSession, 2, 4)))
+int a5CloseHour = int(str.tonumber(str.substring(rthSession, 5, 7)))
+int a5CloseMinute = int(str.tonumber(str.substring(rthSession, 7, 9)))
 int rthStartTimestamp = timestamp(sessionTimezone, localYear, localMonth, localDay, rthOpenHour, rthOpenMinute)
+int a5NormalEnd = timestamp(sessionTimezone, localYear, localMonth, localDay, a5CloseHour, a5CloseMinute)
+int a5OverrideEnd = timestamp(sessionTimezone, localYear, localMonth, localDay, a5EarlyHour, a5EarlyMinute)
+bool a5OverrideValid = a5EarlyDate != dateKey or (a5OverrideEnd > rthStartTimestamp and a5OverrideEnd <= a5NormalEnd)
+int a5End = a5EarlyDate == dateKey ? a5OverrideEnd : a5NormalEnd
+bool a5SessionConfig = not str.contains(rthSession, ",") and a5SessionOpenHour == rthOpenHour and a5SessionOpenMinute == rthOpenMinute and a5End > rthStartTimestamp and a5OverrideValid
+bool inRTH = indicatorEnabled and not chartWarning and a5SessionConfig and a5InConfiguredSession and time >= rthStartTimestamp and time < a5End
+bool newRTH = barstate.isconfirmed and inRTH and (bar_index == 0 or dateKey != dateKey[1] or not inRTH[1])
 int currentBlockId = inRTH ? int(math.floor((time - rthStartTimestamp) / blockMilliseconds)) : -1
+int a5IbEnd = rthStartTimestamp + initialBalanceBlocks * blockMilliseconds
+var bool a5Coverage = false
+var bool a5ReachedEnd = false
+var bool a5VolumeCoverage = false
+var bool a5IbVolumeCoverage = false
+var int a5LastClose = na
+var int a5LastProcessedTime = na
+var float a5ExpectedVolume = 0.0
+var int a5SessionDate = na
+var int a5ExpectedTpo = 0
+var int a5PreviousExpectedTpo = 0
 
 var map<int, int> currentTpo = map.new<int, int>()
 var map<int, int> previousTpo = map.new<int, int>()
@@ -529,26 +563,8 @@ var float activeBlockLow = na
 var float lastCommittedBlockHigh = na
 var float lastCommittedBlockLow = na
 
-if newRTH
+if newRTH and (na(a5SessionDate) or dateKey != a5SessionDate)
     if currentHasData
-        if not currentComplete
-            if activeBlockId >= 0 and not na(activeBlockHigh) and not na(activeBlockLow) and not na(currentRowSize)
-                int finalLowRow = int(math.floor(activeBlockLow / currentRowSize))
-                int finalHighRow = int(math.floor(activeBlockHigh / currentRowSize))
-                [newMinRow, newMaxRow, blockOverflow] = f_add_tpo_block(currentTpo, finalLowRow, finalHighRow, currentMinRow, currentMaxRow)
-                currentMinRow := newMinRow
-                currentMaxRow := newMaxRow
-                currentOverflow := currentOverflow or blockOverflow
-                if not na(lastCommittedBlockHigh)
-                    currentRotationFactor += activeBlockHigh > lastCommittedBlockHigh ? 1.0 : activeBlockHigh < lastCommittedBlockHigh ? -1.0 : 0.0
-                    currentRotationFactor += activeBlockLow > lastCommittedBlockLow ? 1.0 : activeBlockLow < lastCommittedBlockLow ? -1.0 : 0.0
-                currentCommittedBlocks += 1
-                lastCommittedBlockHigh := activeBlockHigh
-                lastCommittedBlockLow := activeBlockLow
-            currentClose := bar_index > 0 ? close[1] : close
-            currentSessionEndBar := bar_index > 0 ? bar_index - 1 : bar_index
-            currentComplete := true
-
         previousTpo := currentTpo.copy()
         previousEstimatedVolume := currentEstimatedVolume.copy()
         previousRowSize := currentRowSize
@@ -565,15 +581,25 @@ if newRTH
         previousRotationFactor := currentRotationFactor
         previousCommittedBlocks := currentCommittedBlocks
         previousOverflow := currentOverflow
-        previousHasData := currentTpo.size() > 0
+        previousHasData := currentComplete and a5Coverage and not currentOverflow and currentTpo.size() > 0
+        a5PreviousExpectedTpo := a5ExpectedTpo
 
-    float previousRangeForSizing = previousHasData and not na(previousHigh) and not na(previousLow) ? previousHigh - previousLow : na
+    float previousRangeForSizing = currentHasData and a5Coverage and a5ReachedEnd and not na(previousHigh) and not na(previousLow) ? previousHigh - previousLow : na
     currentRowSize := f_choose_ticks(previousRangeForSizing) * syminfo.mintick
     currentTpo := map.new<int, int>()
     currentEstimatedVolume := map.new<int, float>()
     currentMinRow := int(na)
     currentMaxRow := int(na)
     currentHasData := true
+    a5Coverage := time == rthStartTimestamp
+    a5ReachedEnd := false
+    a5VolumeCoverage := a5Coverage
+    a5IbVolumeCoverage := a5Coverage
+    a5LastClose := rthStartTimestamp
+    a5LastProcessedTime := na
+    a5ExpectedVolume := 0.0
+    a5ExpectedTpo := 0
+    a5SessionDate := dateKey
     currentComplete := false
     currentOverflow := false
     currentSessionStartBar := bar_index
@@ -597,24 +623,34 @@ if newRTH
     lastCommittedBlockHigh := na
     lastCommittedBlockLow := na
 
-if inRTH and currentHasData and not na(currentRowSize)
+bool a5Process = barstate.isconfirmed and inRTH and currentHasData and not currentComplete and dateKey == a5SessionDate and (na(a5LastProcessedTime) or time > a5LastProcessedTime)
+if a5Process and not na(currentRowSize)
+    int a5BlockEnd = math.min(rthStartTimestamp + (currentBlockId + 1) * blockMilliseconds, a5End)
+    a5Coverage := a5Coverage and time == a5LastClose and not na(time_close) and time_close > time and time_close <= a5BlockEnd and not na(open) and not na(high) and not na(low) and not na(close) and high >= low and open >= low and open <= high and close >= low and close <= high
+    a5VolumeCoverage := a5VolumeCoverage and not na(volume) and volume >= 0.0
+    a5LastClose := time_close
+    a5LastProcessedTime := time
+    currentClose := close
+    currentSessionEndBar := bar_index
     currentHigh := na(currentHigh) ? high : math.max(currentHigh, high)
     currentLow := na(currentLow) ? low : math.min(currentLow, low)
 
     if currentBlockId >= 0 and currentBlockId < initialBalanceBlocks
         currentIbHigh := na(currentIbHigh) ? high : math.max(currentIbHigh, high)
         currentIbLow := na(currentIbLow) ? low : math.min(currentIbLow, low)
-        if barstate.isconfirmed
-            currentIbVolume += nz(volume, 0.0)
+        a5IbVolumeCoverage := a5IbVolumeCoverage and not na(volume) and volume >= 0.0
+        if not na(volume) and volume >= 0.0
+            currentIbVolume += volume
 
-    if currentBlockId >= initialBalanceBlocks and not currentIbRecorded and not na(currentIbHigh) and not na(currentIbLow)
+    if a5Coverage and time_close == a5IbEnd and a5IbEnd <= a5End and not currentIbRecorded and not na(currentIbHigh) and not na(currentIbLow)
         float completedIbRange = currentIbHigh - currentIbLow
         currentIbRangePercentile := f_percentile_rank(ibRangeHistory, completedIbRange)
-        currentIbVolumePercentile := f_percentile_rank(ibVolumeHistory, currentIbVolume)
-        float ibEndClose = bar_index > 0 ? close[1] : close
+        currentIbVolumePercentile := a5IbVolumeCoverage ? f_percentile_rank(ibVolumeHistory, currentIbVolume) : na
+        float ibEndClose = close
         currentIbEfficiency := completedIbRange > syminfo.mintick ? math.min(1.0, math.abs(ibEndClose - currentOpen) / completedIbRange) * 100.0 : 0.0
         ibRangeHistory.push(completedIbRange)
-        ibVolumeHistory.push(currentIbVolume)
+        if a5IbVolumeCoverage
+            ibVolumeHistory.push(currentIbVolume)
         while ibRangeHistory.size() > ibQualityHistorySessions
             ibRangeHistory.shift()
         while ibVolumeHistory.size() > ibQualityHistorySessions
@@ -636,6 +672,8 @@ if inRTH and currentHasData and not na(currentRowSize)
             currentRotationFactor += activeBlockHigh > lastCommittedBlockHigh ? 1.0 : activeBlockHigh < lastCommittedBlockHigh ? -1.0 : 0.0
             currentRotationFactor += activeBlockLow > lastCommittedBlockLow ? 1.0 : activeBlockLow < lastCommittedBlockLow ? -1.0 : 0.0
         currentCommittedBlocks += 1
+        if not blockOverflow
+            a5ExpectedTpo += completedHighRow - completedLowRow + 1
         lastCommittedBlockHigh := activeBlockHigh
         lastCommittedBlockLow := activeBlockLow
         activeBlockId := currentBlockId
@@ -645,13 +683,19 @@ if inRTH and currentHasData and not na(currentRowSize)
         activeBlockHigh := math.max(activeBlockHigh, high)
         activeBlockLow := math.min(activeBlockLow, low)
 
-    if barstate.isconfirmed and showEstimatedVolume
+    if showEstimatedVolume and a5Coverage and a5VolumeCoverage and not currentOverflow
         int barLowRow = int(math.floor(low / currentRowSize))
         int barHighRow = int(math.floor(high / currentRowSize))
-        bool volumeOverflow = f_add_estimated_volume(currentEstimatedVolume, barLowRow, barHighRow, volume)
-        currentOverflow := currentOverflow or volumeOverflow
+        int a5Min = int(math.floor(currentLow / currentRowSize))
+        int a5Max = int(math.floor(currentHigh / currentRowSize))
+        bool volumeOverflow = a5Max - a5Min + 1 > a5MaxSessionRows
+        if not volumeOverflow
+            volumeOverflow := f_add_estimated_volume(currentEstimatedVolume, barLowRow, barHighRow, volume)
+        a5VolumeCoverage := a5VolumeCoverage and not volumeOverflow
+        if not volumeOverflow
+            a5ExpectedVolume += volume
 
-if endRTH and currentHasData and not currentComplete and activeBlockId >= 0 and not na(currentRowSize)
+if a5Process and time_close == a5End and activeBlockId >= 0 and not na(currentRowSize)
     int finalLowRow = int(math.floor(activeBlockLow / currentRowSize))
     int finalHighRow = int(math.floor(activeBlockHigh / currentRowSize))
     [newMinRow, newMaxRow, blockOverflow] = f_add_tpo_block(currentTpo, finalLowRow, finalHighRow, currentMinRow, currentMaxRow)
@@ -662,36 +706,161 @@ if endRTH and currentHasData and not currentComplete and activeBlockId >= 0 and 
         currentRotationFactor += activeBlockHigh > lastCommittedBlockHigh ? 1.0 : activeBlockHigh < lastCommittedBlockHigh ? -1.0 : 0.0
         currentRotationFactor += activeBlockLow > lastCommittedBlockLow ? 1.0 : activeBlockLow < lastCommittedBlockLow ? -1.0 : 0.0
     currentCommittedBlocks += 1
+    if not blockOverflow
+        a5ExpectedTpo += finalHighRow - finalLowRow + 1
     lastCommittedBlockHigh := activeBlockHigh
     lastCommittedBlockLow := activeBlockLow
-    currentClose := close[1]
-    currentSessionEndBar := bar_index - 1
-    currentComplete := true
+    currentClose := close
+    currentSessionEndBar := bar_index
+    a5ReachedEnd := true
+    currentComplete := a5Coverage and not currentOverflow
     activeBlockId := -1
     activeBlockHigh := na
     activeBlockLow := na
 
-int activeLowRow = inRTH and activeBlockId >= 0 and not na(activeBlockLow) and not na(currentRowSize) ? int(math.floor(activeBlockLow / currentRowSize)) : int(na)
-int activeHighRow = inRTH and activeBlockId >= 0 and not na(activeBlockHigh) and not na(currentRowSize) ? int(math.floor(activeBlockHigh / currentRowSize)) : int(na)
-bool includeActiveBlock = inRTH and activeBlockId >= 0 and not na(activeLowRow) and not na(activeHighRow)
+if barstate.isconfirmed and currentHasData and (dateKey != a5SessionDate or time >= a5End) and not a5ReachedEnd
+    a5Coverage := false
+
+int activeLowRow = activeBlockId >= 0 and not na(activeBlockLow) and not na(currentRowSize) ? int(math.floor(activeBlockLow / currentRowSize)) : int(na)
+int activeHighRow = activeBlockId >= 0 and not na(activeBlockHigh) and not na(currentRowSize) ? int(math.floor(activeBlockHigh / currentRowSize)) : int(na)
+bool includeActiveBlock = activeBlockId >= 0 and not na(activeLowRow) and not na(activeHighRow) and activeHighRow - activeLowRow + 1 <= maximumRowsPerBlock
 int displayCurrentMinRow = includeActiveBlock ? (na(currentMinRow) ? activeLowRow : math.min(currentMinRow, activeLowRow)) : currentMinRow
 int displayCurrentMaxRow = includeActiveBlock ? (na(currentMaxRow) ? activeHighRow : math.max(currentMaxRow, activeHighRow)) : currentMaxRow
+bool a51Compute = a51History == 0 or last_bar_index - bar_index < a51History
+bool a51Entering = a51Compute and (bar_index == 0 or not a51Compute[1])
+f_a51_int_changed(int a, int b) =>
+    na(a) != na(b) or (not na(a) and not na(b) and a != b)
+bool a51TpoChanged = a51Entering or newRTH or barstate.islast or currentComplete != currentComplete[1] or a5Coverage != a5Coverage[1] or currentOverflow != currentOverflow[1] or includeActiveBlock != includeActiveBlock[1] or f_a51_int_changed(activeLowRow, activeLowRow[1]) or f_a51_int_changed(activeHighRow, activeHighRow[1]) or currentCommittedBlocks != currentCommittedBlocks[1]
+bool a51PriorChanged = a51Entering or newRTH or barstate.islast or previousHasData != previousHasData[1]
+bool a51VolumeChanged = a51Entering or newRTH or barstate.islast or a5Process or a5VolumeCoverage != a5VolumeCoverage[1] or currentOverflow != currentOverflow[1]
 
-[curValid, curPocRow, curVahRow, curValRow, curTotalTpo, curTpoAbove, curTpoBelow, curSingleRows, curMaxCount, curPoorHigh, curPoorLow, curMeanRow, curSkewness, curProfileHigh, curProfileLow, curProfileMid, curPoc, curVah, curVal] =
-     f_tpo_stats(currentTpo, displayCurrentMinRow, displayCurrentMaxRow, currentRowSize, includeActiveBlock, activeLowRow, activeHighRow, valueAreaPercent)
+var bool a5CurRawValid = false
+var int curPocRow = na
+var int curVahRow = na
+var int curValRow = na
+var int curTotalTpo = na
+var int curTpoAbove = na
+var int curTpoBelow = na
+var int curSingleRows = na
+var int curMaxCount = na
+var bool curPoorHigh = false
+var bool curPoorLow = false
+var float curMeanRow = na
+var float curSkewness = na
+var float curProfileHigh = na
+var float curProfileLow = na
+var float curProfileMid = na
+var float curPoc = na
+var float curVah = na
+var float curVal = na
+if a51Compute and (a51TpoChanged)
+    [a51Tmp_a5CurRawValid, a51Tmp_curPocRow, a51Tmp_curVahRow, a51Tmp_curValRow, a51Tmp_curTotalTpo, a51Tmp_curTpoAbove, a51Tmp_curTpoBelow, a51Tmp_curSingleRows, a51Tmp_curMaxCount, a51Tmp_curPoorHigh, a51Tmp_curPoorLow, a51Tmp_curMeanRow, a51Tmp_curSkewness, a51Tmp_curProfileHigh, a51Tmp_curProfileLow, a51Tmp_curProfileMid, a51Tmp_curPoc, a51Tmp_curVah, a51Tmp_curVal] = f_tpo_stats(currentTpo, a5Coverage and not currentOverflow and (activeBlockId < 0 or includeActiveBlock) ? displayCurrentMinRow : int(na), displayCurrentMaxRow, currentRowSize, includeActiveBlock, activeLowRow, activeHighRow, valueAreaPercent)
+    a5CurRawValid := a51Tmp_a5CurRawValid
+    curPocRow := a51Tmp_curPocRow
+    curVahRow := a51Tmp_curVahRow
+    curValRow := a51Tmp_curValRow
+    curTotalTpo := a51Tmp_curTotalTpo
+    curTpoAbove := a51Tmp_curTpoAbove
+    curTpoBelow := a51Tmp_curTpoBelow
+    curSingleRows := a51Tmp_curSingleRows
+    curMaxCount := a51Tmp_curMaxCount
+    curPoorHigh := a51Tmp_curPoorHigh
+    curPoorLow := a51Tmp_curPoorLow
+    curMeanRow := a51Tmp_curMeanRow
+    curSkewness := a51Tmp_curSkewness
+    curProfileHigh := a51Tmp_curProfileHigh
+    curProfileLow := a51Tmp_curProfileLow
+    curProfileMid := a51Tmp_curProfileMid
+    curPoc := a51Tmp_curPoc
+    curVah := a51Tmp_curVah
+    curVal := a51Tmp_curVal
 
-[prevValid, prevPocRow, prevVahRow, prevValRow, prevTotalTpo, prevTpoAbove, prevTpoBelow, prevSingleRows, prevMaxCount, prevPoorHigh, prevPoorLow, prevMeanRow, prevSkewness, prevProfileHigh, prevProfileLow, prevProfileMid, prevPoc, prevVah, prevVal] =
-     f_tpo_stats(previousTpo, previousMinRow, previousMaxRow, previousRowSize, false, int(na), int(na), valueAreaPercent)
+var bool a5PrevRawValid = false
+var int prevPocRow = na
+var int prevVahRow = na
+var int prevValRow = na
+var int prevTotalTpo = na
+var int prevTpoAbove = na
+var int prevTpoBelow = na
+var int prevSingleRows = na
+var int prevMaxCount = na
+var bool prevPoorHigh = false
+var bool prevPoorLow = false
+var float prevMeanRow = na
+var float prevSkewness = na
+var float prevProfileHigh = na
+var float prevProfileLow = na
+var float prevProfileMid = na
+var float prevPoc = na
+var float prevVah = na
+var float prevVal = na
+if a51Compute and (a51PriorChanged)
+    [a51Tmp_a5PrevRawValid, a51Tmp_prevPocRow, a51Tmp_prevVahRow, a51Tmp_prevValRow, a51Tmp_prevTotalTpo, a51Tmp_prevTpoAbove, a51Tmp_prevTpoBelow, a51Tmp_prevSingleRows, a51Tmp_prevMaxCount, a51Tmp_prevPoorHigh, a51Tmp_prevPoorLow, a51Tmp_prevMeanRow, a51Tmp_prevSkewness, a51Tmp_prevProfileHigh, a51Tmp_prevProfileLow, a51Tmp_prevProfileMid, a51Tmp_prevPoc, a51Tmp_prevVah, a51Tmp_prevVal] = f_tpo_stats(previousTpo, previousHasData ? previousMinRow : int(na), previousMaxRow, previousRowSize, false, int(na), int(na), valueAreaPercent)
+    a5PrevRawValid := a51Tmp_a5PrevRawValid
+    prevPocRow := a51Tmp_prevPocRow
+    prevVahRow := a51Tmp_prevVahRow
+    prevValRow := a51Tmp_prevValRow
+    prevTotalTpo := a51Tmp_prevTotalTpo
+    prevTpoAbove := a51Tmp_prevTpoAbove
+    prevTpoBelow := a51Tmp_prevTpoBelow
+    prevSingleRows := a51Tmp_prevSingleRows
+    prevMaxCount := a51Tmp_prevMaxCount
+    prevPoorHigh := a51Tmp_prevPoorHigh
+    prevPoorLow := a51Tmp_prevPoorLow
+    prevMeanRow := a51Tmp_prevMeanRow
+    prevSkewness := a51Tmp_prevSkewness
+    prevProfileHigh := a51Tmp_prevProfileHigh
+    prevProfileLow := a51Tmp_prevProfileLow
+    prevProfileMid := a51Tmp_prevProfileMid
+    prevPoc := a51Tmp_prevPoc
+    prevVah := a51Tmp_prevVah
+    prevVal := a51Tmp_prevVal
 
-[curVolumeValid, curVolumePocRow, curVolumeVahRow, curVolumeValRow, curTotalEstimatedVolume, curMaxEstimatedVolume, curVolumePoc, curVolumeVah, curVolumeVal] =
-     f_volume_stats(currentEstimatedVolume, displayCurrentMinRow, displayCurrentMaxRow, currentRowSize, estimatedVolumeValueArea)
+int a5TpoExpected = a5ExpectedTpo + (includeActiveBlock ? activeHighRow - activeLowRow + 1 : 0)
+bool curValid = a51Compute and a5CurRawValid and not na(curPoc) and curTotalTpo == a5TpoExpected
+bool prevValid = a51Compute and a5PrevRawValid and not na(prevPoc) and prevTotalTpo == a5PreviousExpectedTpo
 
-float currentIbRange = not na(currentIbHigh) and not na(currentIbLow) ? currentIbHigh - currentIbLow : na
+var bool curVolumeValid = false
+var int curVolumePocRow = na
+var int curVolumeVahRow = na
+var int curVolumeValRow = na
+var float curTotalEstimatedVolume = na
+var float curMaxEstimatedVolume = na
+var float curVolumePoc = na
+var float curVolumeVah = na
+var float curVolumeVal = na
+if a51Compute and (a51VolumeChanged)
+    [a51Tmp_curVolumeValid, a51Tmp_curVolumePocRow, a51Tmp_curVolumeVahRow, a51Tmp_curVolumeValRow, a51Tmp_curTotalEstimatedVolume, a51Tmp_curMaxEstimatedVolume, a51Tmp_curVolumePoc, a51Tmp_curVolumeVah, a51Tmp_curVolumeVal] = f_volume_stats(currentEstimatedVolume, showEstimatedVolume and curValid and a5VolumeCoverage ? displayCurrentMinRow : int(na), displayCurrentMaxRow, currentRowSize, estimatedVolumeValueArea)
+    curVolumeValid := a51Tmp_curVolumeValid
+    curVolumePocRow := a51Tmp_curVolumePocRow
+    curVolumeVahRow := a51Tmp_curVolumeVahRow
+    curVolumeValRow := a51Tmp_curVolumeValRow
+    curTotalEstimatedVolume := a51Tmp_curTotalEstimatedVolume
+    curMaxEstimatedVolume := a51Tmp_curMaxEstimatedVolume
+    curVolumePoc := a51Tmp_curVolumePoc
+    curVolumeVah := a51Tmp_curVolumeVah
+    curVolumeVal := a51Tmp_curVolumeVal
+
+float a5VolumeError = showEstimatedVolume and a5VolumeCoverage and curValid ? curTotalEstimatedVolume - a5ExpectedVolume : na
+bool a5VolumeConserved = not na(a5VolumeError) and math.abs(a5VolumeError) <= math.max(1e-6, a5ExpectedVolume * 1e-7)
+
+float currentIbRange = currentIbRecorded and not na(currentIbHigh) and not na(currentIbLow) ? currentIbHigh - currentIbLow : na
 float currentProfileRange = curValid ? curProfileHigh - curProfileLow : na
 
-[curShapeCode, curShapeText, curDoubleDistribution] = f_profile_shape(
-     currentTpo, displayCurrentMinRow, displayCurrentMaxRow, includeActiveBlock, activeLowRow, activeHighRow,
-     curPocRow, curSkewness, currentProfileRange, currentIbRange)
+var int curShapeCode = 0
+var string curShapeText = "Developing"
+var bool curDoubleDistribution = false
+if a51Compute and (a51TpoChanged or currentIbRecorded != currentIbRecorded[1] or curValid != curValid[1])
+    [a51Shape, a51ShapeText, a51Double] = f_profile_shape(
+         currentTpo, displayCurrentMinRow, displayCurrentMaxRow, includeActiveBlock, activeLowRow, activeHighRow,
+         curValid ? curPocRow : int(na), curSkewness, currentProfileRange, currentIbRange)
+    curShapeCode := a51Shape
+    curShapeText := a51ShapeText
+    curDoubleDistribution := a51Double
+if not curValid
+    curShapeCode := 0
+    curShapeText := "Developing"
+    curDoubleDistribution := false
 
 string valueRelationship = not curValid or not prevValid ? "No Comparison" :
      curVal > prevVah ? "Higher Value" :
@@ -740,7 +909,10 @@ string participantBehavior = curShapeCode == 1 and currentLocation == "Inside Va
 
 int auctionCode = 0
 string auctionState = "Transition"
-if curDoubleDistribution
+if not curValid
+    auctionCode := 0
+    auctionState := "Profile unavailable"
+else if curDoubleDistribution
     auctionCode := 4
     auctionState := "Double Distribution"
 else if openedAbovePriorValue and returnedInsidePriorValue and not pocUp
@@ -774,12 +946,10 @@ color auctionColor = auctionCode == 1 or auctionCode == 2 or auctionCode == 3 ? 
 
 color migrationColor = upwardValue or pocUp ? bullishColor : downwardValue or pocDown ? bearishColor : neutralColor
 
-var int[] previousSingleZoneStarts = array.new_int()
-var int[] previousSingleZoneEnds = array.new_int()
-array.clear(previousSingleZoneStarts)
-array.clear(previousSingleZoneEnds)
+int[] previousSingleZoneStarts = array.new_int()
+int[] previousSingleZoneEnds = array.new_int()
 
-if prevValid
+if prevValid and barstate.islast and a51ObjectMode and showSinglePrintZones
     int zoneStart = int(na)
     for row = previousMinRow to previousMaxRow
         int rowCount = f_int_get(previousTpo, row)
@@ -795,9 +965,9 @@ if prevValid
         previousSingleZoneStarts.push(zoneStart)
         previousSingleZoneEnds.push(previousMaxRow - 1)
 
-bool previousPocTouched = inRTH and prevValid and high >= prevPoc and low <= prevPoc
-bool previousVahTouched = inRTH and prevValid and high >= prevVah and low <= prevVah
-bool previousValTouched = inRTH and prevValid and high >= prevVal and low <= prevVal
+bool previousPocTouched = inRTH and prevValid and curValid and high >= prevPoc and low <= prevPoc
+bool previousVahTouched = inRTH and prevValid and curValid and high >= prevVah and low <= prevVah
+bool previousValTouched = inRTH and prevValid and curValid and high >= prevVal and low <= prevVal
 
 var int previousPocState = 0
 var int previousVahState = 0
@@ -806,15 +976,16 @@ if newRTH
     previousPocState := 0
     previousVahState := 0
     previousValState := 0
-float closesAbovePocCount = math.sum(prevValid and close > prevPoc ? 1.0 : 0.0, acceptanceCloses)
-float closesBelowPocCount = math.sum(prevValid and close < prevPoc ? 1.0 : 0.0, acceptanceCloses)
-float closesAboveVahCount = math.sum(prevValid and close > prevVah ? 1.0 : 0.0, acceptanceCloses)
-float closesBelowValCount = math.sum(prevValid and close < prevVal ? 1.0 : 0.0, acceptanceCloses)
-bool closesAbovePoc = prevValid and closesAbovePocCount >= acceptanceCloses
-bool closesBelowPoc = prevValid and closesBelowPocCount >= acceptanceCloses
-bool closesAboveVah = prevValid and closesAboveVahCount >= acceptanceCloses
-bool closesBelowVal = prevValid and closesBelowValCount >= acceptanceCloses
-if barstate.isconfirmed and inRTH and prevValid
+int a5BarsSinceOpen = ta.barssince(newRTH)
+float closesAbovePocCount = math.sum(inRTH and curValid and prevValid and close > prevPoc ? 1.0 : 0.0, acceptanceCloses)
+float closesBelowPocCount = math.sum(inRTH and curValid and prevValid and close < prevPoc ? 1.0 : 0.0, acceptanceCloses)
+float closesAboveVahCount = math.sum(inRTH and curValid and prevValid and close > prevVah ? 1.0 : 0.0, acceptanceCloses)
+float closesBelowValCount = math.sum(inRTH and curValid and prevValid and close < prevVal ? 1.0 : 0.0, acceptanceCloses)
+bool closesAbovePoc = prevValid and a5BarsSinceOpen >= acceptanceCloses - 1 and closesAbovePocCount >= acceptanceCloses
+bool closesBelowPoc = prevValid and a5BarsSinceOpen >= acceptanceCloses - 1 and closesBelowPocCount >= acceptanceCloses
+bool closesAboveVah = prevValid and a5BarsSinceOpen >= acceptanceCloses - 1 and closesAboveVahCount >= acceptanceCloses
+bool closesBelowVal = prevValid and a5BarsSinceOpen >= acceptanceCloses - 1 and closesBelowValCount >= acceptanceCloses
+if barstate.isconfirmed and inRTH and curValid and prevValid
     if closesAbovePoc
         previousPocState := 1
     else if closesBelowPoc
@@ -830,16 +1001,19 @@ if barstate.isconfirmed and inRTH and prevValid
     else if previousValTouched and close > prevVal
         previousValState := 2
 
-bool poorHighRepaired = inRTH and prevValid and prevPoorHigh and high > prevProfileHigh
-bool poorLowRepaired = inRTH and prevValid and prevPoorLow and low < prevProfileLow
+bool poorHighRepaired = inRTH and curValid and prevValid and prevPoorHigh and high > prevProfileHigh
+bool poorLowRepaired = inRTH and curValid and prevValid and prevPoorLow and low < prevProfileLow
 bool previousSinglePrintOverlap = false
-if inRTH and prevValid and previousSingleZoneStarts.size() > 0
-    for zoneIndex = 0 to previousSingleZoneStarts.size() - 1
-        int startRow = previousSingleZoneStarts.get(zoneIndex)
-        int endRow = previousSingleZoneEnds.get(zoneIndex)
-        float zoneLow = f_row_low(startRow, previousRowSize)
-        float zoneHigh = f_row_high(endRow, previousRowSize)
-        previousSinglePrintOverlap := previousSinglePrintOverlap or (high >= zoneLow and low <= zoneHigh)
+// A qualifying single-print zone is a run of interior rows with one TPO.
+// For touch alerts, inspect only rows intersecting this candle; no full zone rebuild.
+if alertSinglePrints and inRTH and curValid and prevValid and previousRowSize > 0 and not na(low) and not na(high)
+    int a51TouchLo = math.max(previousMinRow + 1, int(math.floor(low / previousRowSize)) - 1)
+    int a51TouchHi = math.min(previousMaxRow - 1, int(math.floor(high / previousRowSize)))
+    if a51TouchLo <= a51TouchHi
+        for a51Row = a51TouchLo to a51TouchHi
+            if f_int_get(previousTpo,a51Row) == 1 and high >= f_row_low(a51Row,previousRowSize) and low <= f_row_high(a51Row,previousRowSize)
+                previousSinglePrintOverlap := true
+                break
 
 var array<box> currentProfileBoxes = array.new<box>()
 var array<box> previousProfileBoxes = array.new<box>()
@@ -848,7 +1022,7 @@ var array<box> singlePrintBoxes = array.new<box>()
 var array<label> rowCountLabels = array.new<label>()
 var array<label> profileNameLabels = array.new<label>()
 
-if barstate.islast
+if barstate.islast and a51ObjectMode
     int currentLeft = bar_index + profileOffsetBars
     int estimatedVolumeLeft = currentLeft + maximumProfileWidthBars + 1
     int previousLeft = currentLeft + maximumProfileWidthBars + (showEstimatedVolume ? estimatedVolumeWidthBars + 2 : 0) + profileGapBars
@@ -920,7 +1094,7 @@ if barstate.islast
     f_trim_boxes(previousProfileBoxes, previousUsed)
 
     int volumeUsed = 0
-    if indicatorEnabled and showEstimatedVolume and curVolumeValid
+    if indicatorEnabled and showEstimatedVolume and curVolumeValid and a5VolumeConserved
         int currentRows = displayCurrentMaxRow - displayCurrentMinRow + 1
         int currentStride = math.max(1, int(math.ceil(currentRows / maximumRenderedRows)))
         int groupCount = int(math.ceil(currentRows / currentStride))
@@ -954,7 +1128,7 @@ if barstate.islast
     if indicatorEnabled and showProfileNames and prevValid and showPreviousProfile
         f_set_label(profileNameLabels, nameLabelsUsed, previousLeft, prevProfileHigh + previousRowSize, "PREVIOUS TPO", color.new(previousValueColor, 66), textColor, "Left", "Tiny")
         nameLabelsUsed += 1
-    if indicatorEnabled and showProfileNames and showEstimatedVolume and curVolumeValid
+    if indicatorEnabled and showProfileNames and showEstimatedVolume and curVolumeValid and a5VolumeConserved
         f_set_label(profileNameLabels, nameLabelsUsed, estimatedVolumeLeft, curProfileHigh + currentRowSize, "EST. VOLUME", color.new(secondaryColor, 68), textColor, "Left", "Tiny")
         nameLabelsUsed += 1
     f_trim_labels(profileNameLabels, nameLabelsUsed)
@@ -976,30 +1150,14 @@ if barstate.islast
             singleZonesUsed += 1
     f_trim_boxes(singlePrintBoxes, singleZonesUsed)
 
-var array<line> keyLines = array.new<line>()
-var array<label> keyLabels = array.new<label>()
-
 f_set_level(
-     array<line> lineObjects,
-     array<label> labelObjects,
-     int index,
-     bool enabled,
-     int startX,
-     int endX,
-     float price,
-     string name,
-     color levelColor,
-     string styleValue,
-     int widthValue) =>
-    line levelLine = index < lineObjects.size() ? lineObjects.get(index) : na
-    label levelLabel = index < labelObjects.size() ? labelObjects.get(index) : na
+     bool enabled, int startX, int endX, float price, string name,
+     color levelColor, string styleValue, int widthValue) =>
+    var line levelLine = na
+    var label levelLabel = na
     if enabled and not na(price)
         if na(levelLine)
-            levelLine := line.new(startX, price, endX, price, xloc = xloc.bar_index, extend = extend.none, color = levelColor, style = styleValue, width = widthValue)
-            if index < lineObjects.size()
-                lineObjects.set(index, levelLine)
-            else
-                lineObjects.push(levelLine)
+            levelLine := line.new(startX, price, endX, price, xloc = xloc.bar_index, color = levelColor, style = styleValue, width = widthValue)
         else
             line.set_xy1(levelLine, startX, price)
             line.set_xy2(levelLine, endX, price)
@@ -1008,10 +1166,6 @@ f_set_level(
             line.set_width(levelLine, widthValue)
         if na(levelLabel)
             levelLabel := label.new(endX, price, name, xloc = xloc.bar_index, style = label.style_label_left, color = color.new(levelColor, 82), textcolor = textColor, size = size.tiny)
-            if index < labelObjects.size()
-                labelObjects.set(index, levelLabel)
-            else
-                labelObjects.push(levelLabel)
         else
             label.set_xy(levelLabel, endX, price)
             label.set_text(levelLabel, name)
@@ -1020,29 +1174,25 @@ f_set_level(
     else
         if not na(levelLine)
             line.delete(levelLine)
-            lineObjects.set(index, line(na))
+            levelLine := na
         if not na(levelLabel)
             label.delete(levelLabel)
-            labelObjects.set(index, label(na))
+            levelLabel := na
+    true
 
-if barstate.islast
-    while keyLines.size() < 20
-        keyLines.push(line(na))
-    while keyLabels.size() < 20
-        keyLabels.push(label(na))
-
+if barstate.islast and a51ObjectMode
     int currentLevelEnd = bar_index + profileOffsetBars
     int previousLevelEnd = bar_index + levelExtensionBars
     int currentStart = na(currentSessionStartBar) ? bar_index : currentSessionStartBar
     int previousStart = na(previousSessionEndBar) ? bar_index : previousSessionEndBar
     string previousStyle = f_line_style(levelLineStyle)
 
-    f_set_level(keyLines, keyLabels, 0, indicatorEnabled and showCurrentLevels and curValid, currentStart, currentLevelEnd, curPoc, "TPO POC", pocColor, line.style_solid, 2)
-    f_set_level(keyLines, keyLabels, 1, indicatorEnabled and showCurrentLevels and curValid, currentStart, currentLevelEnd, curVah, "TPO VAH", developingColor, line.style_dashed, levelLineWidth)
-    f_set_level(keyLines, keyLabels, 2, indicatorEnabled and showCurrentLevels and curValid, currentStart, currentLevelEnd, curVal, "TPO VAL", developingColor, line.style_dashed, levelLineWidth)
-    f_set_level(keyLines, keyLabels, 3, indicatorEnabled and showProfileMidpoint and curValid, currentStart, currentLevelEnd, curProfileMid, "TPO MID", color.new(accentColor, 18), line.style_dotted, 1)
-    f_set_level(keyLines, keyLabels, 4, indicatorEnabled and showInitialBalance and not na(currentIbHigh), currentStart, currentLevelEnd, currentIbHigh, "IBH", color.new(secondaryColor, currentIbRecorded ? 8 : 28), currentIbRecorded ? line.style_solid : line.style_dashed, levelLineWidth)
-    f_set_level(keyLines, keyLabels, 5, indicatorEnabled and showInitialBalance and not na(currentIbLow), currentStart, currentLevelEnd, currentIbLow, "IBL", color.new(secondaryColor, currentIbRecorded ? 8 : 28), currentIbRecorded ? line.style_solid : line.style_dashed, levelLineWidth)
+    f_set_level(indicatorEnabled and showCurrentLevels and curValid, currentStart, currentLevelEnd, curPoc, "TPO POC", pocColor, line.style_solid, 2)
+    f_set_level(indicatorEnabled and showCurrentLevels and curValid, currentStart, currentLevelEnd, curVah, "TPO VAH", developingColor, line.style_dashed, levelLineWidth)
+    f_set_level(indicatorEnabled and showCurrentLevels and curValid, currentStart, currentLevelEnd, curVal, "TPO VAL", developingColor, line.style_dashed, levelLineWidth)
+    f_set_level(indicatorEnabled and showProfileMidpoint and curValid, currentStart, currentLevelEnd, curProfileMid, "TPO MID", color.new(accentColor, 18), line.style_dotted, 1)
+    f_set_level(indicatorEnabled and showInitialBalance and a5Coverage and not currentOverflow and not na(currentIbHigh), currentStart, currentLevelEnd, currentIbHigh, "IBH", color.new(secondaryColor, currentIbRecorded ? 8 : 28), currentIbRecorded ? line.style_solid : line.style_dashed, levelLineWidth)
+    f_set_level(indicatorEnabled and showInitialBalance and a5Coverage and not currentOverflow and not na(currentIbLow), currentStart, currentLevelEnd, currentIbLow, "IBL", color.new(secondaryColor, currentIbRecorded ? 8 : 28), currentIbRecorded ? line.style_solid : line.style_dashed, levelLineWidth)
 
     color prevPocColor = previousPocState == 1 or previousPocState == 2 ? bullishColor : previousPocState == -1 or previousPocState == -2 ? bearishColor : previousPocTouched ? poorColor : previousValueColor
     color prevVahColor = previousVahState == 1 ? bullishColor : previousVahState == -2 ? bearishColor : previousVahTouched ? poorColor : previousValueColor
@@ -1050,22 +1200,22 @@ if barstate.islast
     string prevPocText = previousPocState == 1 ? "PRIOR POC · ACCEPTED ABOVE" : previousPocState == -1 ? "PRIOR POC · ACCEPTED BELOW" : previousPocState == 2 ? "PRIOR POC · RECLAIMED" : previousPocState == -2 ? "PRIOR POC · LOST" : "PRIOR POC"
     string prevVahText = previousVahState == 1 ? "PRIOR VAH · ACCEPTED ABOVE" : previousVahState == -2 ? "PRIOR VAH · REJECTED" : "PRIOR VAH"
     string prevValText = previousValState == -1 ? "PRIOR VAL · ACCEPTED BELOW" : previousValState == 2 ? "PRIOR VAL · RECLAIMED" : "PRIOR VAL"
-    f_set_level(keyLines, keyLabels, 6, indicatorEnabled and extendPreviousLevels and prevValid, previousStart, previousLevelEnd, prevPoc, prevPocText, prevPocColor, previousStyle, levelLineWidth)
-    f_set_level(keyLines, keyLabels, 7, indicatorEnabled and extendPreviousLevels and prevValid, previousStart, previousLevelEnd, prevVah, prevVahText, prevVahColor, previousStyle, levelLineWidth)
-    f_set_level(keyLines, keyLabels, 8, indicatorEnabled and extendPreviousLevels and prevValid, previousStart, previousLevelEnd, prevVal, prevValText, prevValColor, previousStyle, levelLineWidth)
-    f_set_level(keyLines, keyLabels, 9, indicatorEnabled and showPoorHighLow and prevValid and prevPoorHigh, previousStart, previousLevelEnd, prevProfileHigh, poorHighRepaired ? "POOR HIGH · REPAIRED" : "POOR HIGH", poorHighRepaired ? neutralColor : poorColor, line.style_dotted, levelLineWidth)
-    f_set_level(keyLines, keyLabels, 10, indicatorEnabled and showPoorHighLow and prevValid and prevPoorLow, previousStart, previousLevelEnd, prevProfileLow, poorLowRepaired ? "POOR LOW · REPAIRED" : "POOR LOW", poorLowRepaired ? neutralColor : poorColor, line.style_dotted, levelLineWidth)
-    f_set_level(keyLines, keyLabels, 11, indicatorEnabled and showEstimatedVolume and showEstimatedVolumeLevels and curVolumeValid, currentStart, currentLevelEnd, curVolumePoc, "EST. VPOC", secondaryColor, line.style_solid, 1)
-    f_set_level(keyLines, keyLabels, 12, indicatorEnabled and showEstimatedVolume and showEstimatedVolumeLevels and curVolumeValid, currentStart, currentLevelEnd, curVolumeVah, "EST. VVAH", color.new(secondaryColor, 18), line.style_dashed, 1)
-    f_set_level(keyLines, keyLabels, 13, indicatorEnabled and showEstimatedVolume and showEstimatedVolumeLevels and curVolumeValid, currentStart, currentLevelEnd, curVolumeVal, "EST. VVAL", color.new(secondaryColor, 18), line.style_dashed, 1)
+    f_set_level(indicatorEnabled and extendPreviousLevels and prevValid, previousStart, previousLevelEnd, prevPoc, prevPocText, prevPocColor, previousStyle, levelLineWidth)
+    f_set_level(indicatorEnabled and extendPreviousLevels and prevValid, previousStart, previousLevelEnd, prevVah, prevVahText, prevVahColor, previousStyle, levelLineWidth)
+    f_set_level(indicatorEnabled and extendPreviousLevels and prevValid, previousStart, previousLevelEnd, prevVal, prevValText, prevValColor, previousStyle, levelLineWidth)
+    f_set_level(indicatorEnabled and showPoorHighLow and prevValid and prevPoorHigh, previousStart, previousLevelEnd, prevProfileHigh, poorHighRepaired ? "POOR HIGH · REPAIRED" : "POOR HIGH", poorHighRepaired ? neutralColor : poorColor, line.style_dotted, levelLineWidth)
+    f_set_level(indicatorEnabled and showPoorHighLow and prevValid and prevPoorLow, previousStart, previousLevelEnd, prevProfileLow, poorLowRepaired ? "POOR LOW · REPAIRED" : "POOR LOW", poorLowRepaired ? neutralColor : poorColor, line.style_dotted, levelLineWidth)
+    f_set_level(indicatorEnabled and showEstimatedVolume and showEstimatedVolumeLevels and curVolumeValid and a5VolumeConserved, currentStart, currentLevelEnd, curVolumePoc, "EST. VPOC", secondaryColor, line.style_solid, 1)
+    f_set_level(indicatorEnabled and showEstimatedVolume and showEstimatedVolumeLevels and curVolumeValid and a5VolumeConserved, currentStart, currentLevelEnd, curVolumeVah, "EST. VVAH", color.new(secondaryColor, 18), line.style_dashed, 1)
+    f_set_level(indicatorEnabled and showEstimatedVolume and showEstimatedVolumeLevels and curVolumeValid and a5VolumeConserved, currentStart, currentLevelEnd, curVolumeVal, "EST. VVAL", color.new(secondaryColor, 18), line.style_dashed, 1)
     float liveSessionClose = inRTH ? close : currentClose
-    f_set_level(keyLines, keyLabels, 14, indicatorEnabled and showSessionOpenClose and not na(currentOpen), currentStart, currentLevelEnd, currentOpen, "RTH OPEN", color.new(textColor, 28), line.style_solid, 1)
-    f_set_level(keyLines, keyLabels, 15, indicatorEnabled and showSessionOpenClose and not na(liveSessionClose), currentStart, currentLevelEnd, liveSessionClose, inRTH ? "LIVE CLOSE" : "RTH CLOSE", color.new(neutralColor, 22), line.style_dotted, 1)
-    float ibRangeForExtensions = not na(currentIbHigh) and not na(currentIbLow) ? currentIbHigh - currentIbLow : na
-    f_set_level(keyLines, keyLabels, 16, indicatorEnabled and showIbExtensions and not na(ibRangeForExtensions), currentStart, currentLevelEnd, currentIbHigh + ibRangeForExtensions * firstIbExtension, "IB +" + str.tostring(firstIbExtension, "#.##"), color.new(secondaryColor, 24), line.style_dashed, 1)
-    f_set_level(keyLines, keyLabels, 17, indicatorEnabled and showIbExtensions and not na(ibRangeForExtensions), currentStart, currentLevelEnd, currentIbLow - ibRangeForExtensions * firstIbExtension, "IB -" + str.tostring(firstIbExtension, "#.##"), color.new(secondaryColor, 24), line.style_dashed, 1)
-    f_set_level(keyLines, keyLabels, 18, indicatorEnabled and showIbExtensions and not na(ibRangeForExtensions), currentStart, currentLevelEnd, currentIbHigh + ibRangeForExtensions * secondIbExtension, "IB +" + str.tostring(secondIbExtension, "#.##"), color.new(secondaryColor, 42), line.style_dotted, 1)
-    f_set_level(keyLines, keyLabels, 19, indicatorEnabled and showIbExtensions and not na(ibRangeForExtensions), currentStart, currentLevelEnd, currentIbLow - ibRangeForExtensions * secondIbExtension, "IB -" + str.tostring(secondIbExtension, "#.##"), color.new(secondaryColor, 42), line.style_dotted, 1)
+    f_set_level(indicatorEnabled and showSessionOpenClose and a5Coverage and not na(currentOpen), currentStart, currentLevelEnd, currentOpen, "RTH OPEN", color.new(textColor, 28), line.style_solid, 1)
+    f_set_level(indicatorEnabled and showSessionOpenClose and a5Coverage and not na(liveSessionClose), currentStart, currentLevelEnd, liveSessionClose, inRTH ? "LIVE CLOSE" : "RTH CLOSE", color.new(neutralColor, 22), line.style_dotted, 1)
+    float ibRangeForExtensions = currentIbRange
+    f_set_level(indicatorEnabled and showIbExtensions and a5Coverage and not currentOverflow and not na(ibRangeForExtensions), currentStart, currentLevelEnd, currentIbHigh + ibRangeForExtensions * firstIbExtension, "IB +" + str.tostring(firstIbExtension, "#.##"), color.new(secondaryColor, 24), line.style_dashed, 1)
+    f_set_level(indicatorEnabled and showIbExtensions and a5Coverage and not currentOverflow and not na(ibRangeForExtensions), currentStart, currentLevelEnd, currentIbLow - ibRangeForExtensions * firstIbExtension, "IB -" + str.tostring(firstIbExtension, "#.##"), color.new(secondaryColor, 24), line.style_dashed, 1)
+    f_set_level(indicatorEnabled and showIbExtensions and a5Coverage and not currentOverflow and not na(ibRangeForExtensions), currentStart, currentLevelEnd, currentIbHigh + ibRangeForExtensions * secondIbExtension, "IB +" + str.tostring(secondIbExtension, "#.##"), color.new(secondaryColor, 42), line.style_dotted, 1)
+    f_set_level(indicatorEnabled and showIbExtensions and a5Coverage and not currentOverflow and not na(ibRangeForExtensions), currentStart, currentLevelEnd, currentIbLow - ibRangeForExtensions * secondIbExtension, "IB -" + str.tostring(secondIbExtension, "#.##"), color.new(secondaryColor, 42), line.style_dotted, 1)
 
 string structureState = not curValid ? "No Profile" :
      curPoorHigh and curPoorLow ? "Poor High + Low" :
@@ -1089,7 +1239,7 @@ string dataState = dataStale ? "STALE / CLOSED" : barstate.isrealtime and not ba
 string profileState = curValid ? curShapeText : "BUILDING"
 string valueState = valueRelationship + " · " + pocMigration + " POC"
 string locationState = currentLocation + " · " + ibState
-string warningState = chartWarning ? "CHECK CHART" : currentOverflow or previousOverflow ? "ROW DENSITY" : dataState
+string warningState = chartWarning or not a5SessionConfig ? "CHECK CHART / SESSION" : currentOverflow or (currentHasData and a5Coverage and not curValid) ? "ROW DENSITY / INTEGRITY" : currentHasData and not a5Coverage ? "INCOMPLETE SESSION" : showEstimatedVolume and (not a5VolumeCoverage or (curValid and not a5VolumeConserved)) ? "VOLUME INCOMPLETE" : dataState
 
 var table dashboard = table.new(
      position.top_right, 2, 7,
@@ -1121,13 +1271,13 @@ if barstate.islast
     table.cell(dashboard, 0, 6, "Data", text_color = muted, text_size = f_text_size(dashboardTextSize))
     table.cell(dashboard, 1, 6, warningState, text_color = visible ? (chartWarning or currentOverflow or previousOverflow ? poorColor : dataStale ? poorColor : textColor) : color.new(textColor, 100), text_size = f_text_size(dashboardTextSize), text_halign = text.align_right)
 
-bool previousPocEvent = barstate.isconfirmed and alertPreviousLevels and previousPocTouched and not previousPocTouched[1]
-bool previousVahEvent = barstate.isconfirmed and alertPreviousLevels and previousVahTouched and not previousVahTouched[1]
-bool previousValEvent = barstate.isconfirmed and alertPreviousLevels and previousValTouched and not previousValTouched[1]
-bool singlePrintEvent = barstate.isconfirmed and alertSinglePrints and previousSinglePrintOverlap and not previousSinglePrintOverlap[1]
-bool poorHighEvent = barstate.isconfirmed and alertPoorHighLow and poorHighRepaired and not poorHighRepaired[1]
-bool poorLowEvent = barstate.isconfirmed and alertPoorHighLow and poorLowRepaired and not poorLowRepaired[1]
-bool auctionChangeEvent = barstate.isconfirmed and alertAuctionChanges and inRTH and auctionCode != auctionCode[1]
+bool previousPocEvent = a51Compute and not a51Entering and barstate.isconfirmed and alertPreviousLevels and previousPocTouched and not previousPocTouched[1]
+bool previousVahEvent = a51Compute and not a51Entering and barstate.isconfirmed and alertPreviousLevels and previousVahTouched and not previousVahTouched[1]
+bool previousValEvent = a51Compute and not a51Entering and barstate.isconfirmed and alertPreviousLevels and previousValTouched and not previousValTouched[1]
+bool singlePrintEvent = a51Compute and not a51Entering and barstate.isconfirmed and alertSinglePrints and previousSinglePrintOverlap and not previousSinglePrintOverlap[1]
+bool poorHighEvent = a51Compute and not a51Entering and barstate.isconfirmed and alertPoorHighLow and poorHighRepaired and not poorHighRepaired[1]
+bool poorLowEvent = a51Compute and not a51Entering and barstate.isconfirmed and alertPoorHighLow and poorLowRepaired and not poorLowRepaired[1]
+bool auctionChangeEvent = barstate.isconfirmed and alertAuctionChanges and inRTH and curValid and curValid[1] and not newRTH and not a51Entering and auctionCode != auctionCode[1]
 
 string dynamicEvent = previousPocEvent ? "previous_poc_test" :
      previousVahEvent ? "previous_vah_test" :
@@ -1136,6 +1286,9 @@ string dynamicEvent = previousPocEvent ? "previous_poc_test" :
      poorHighEvent ? "poor_high_repair" :
      poorLowEvent ? "poor_low_repair" :
      auctionChangeEvent ? "auction_state_change" : ""
+
+f_a5_json_price(float price) =>
+    na(price) ? "null" : str.tostring(price, format.mintick)
 
 if enableDynamicAlerts and str.length(dynamicEvent) > 0
     string jsonMessage = "{" +
@@ -1147,10 +1300,10 @@ if enableDynamicAlerts and str.length(dynamicEvent) > 0
          "\"auction_state\":\"" + auctionState + "\"," +
          "\"profile_shape\":\"" + curShapeText + "\"," +
          "\"value_relationship\":\"" + valueRelationship + "\"," +
-         "\"poc\":" + str.tostring(nz(curPoc), format.mintick) + "," +
-         "\"vah\":" + str.tostring(nz(curVah), format.mintick) + "," +
-         "\"val\":" + str.tostring(nz(curVal), format.mintick) + "," +
-         "\"previous_poc\":" + str.tostring(nz(prevPoc), format.mintick) + "," +
+         "\"poc\":" + f_a5_json_price(curPoc) + "," +
+         "\"vah\":" + f_a5_json_price(curVah) + "," +
+         "\"val\":" + f_a5_json_price(curVal) + "," +
+         "\"previous_poc\":" + f_a5_json_price(prevPoc) + "," +
          "\"rotation_factor\":" + str.tostring(currentRotationFactor, "#.##") + "," +
          "\"bar_time\":" + str.tostring(time) + "}"
     alert(jsonMessage, alert.freq_once_per_bar_close)
@@ -1162,3 +1315,66 @@ alertcondition(singlePrintEvent, "Meridian — Previous single-print zone tested
 alertcondition(poorHighEvent, "Meridian — Poor high repaired", "Meridian Futures Profile: price traded above the previous poor high.")
 alertcondition(poorLowEvent, "Meridian — Poor low repaired", "Meridian Futures Profile: price traded below the previous poor low.")
 alertcondition(auctionChangeEvent, "Meridian — Auction state changed", "Meridian Futures Profile: the confirmed Auction Market Theory state changed.")
+
+plot(a5Research and curValid ? curTotalTpo : na, "A5 TPO total", display = display.data_window)
+plot(a5Research and a5CurRawValid ? curTotalTpo - a5TpoExpected : na, "A5 TPO count conservation error", display = display.data_window)
+plot(a5Research and curValid ? curPoc : na, "A5 TPO POC", display = display.data_window)
+plot(a5Research and curValid ? curVah : na, "A5 TPO VAH", display = display.data_window)
+plot(a5Research and curValid ? curVal : na, "A5 TPO VAL", display = display.data_window)
+plot(a5Research ? (a5Coverage ? 1 : 0) : na, "A5 session coverage", display = display.data_window)
+plot(a5Research ? (currentComplete ? 1 : 0) : na, "A5 session complete", display = display.data_window)
+plot(a5Research ? (currentIbRecorded ? 1 : 0) : na, "A5 IB confirmed", display = display.data_window)
+plot(a5Research ? a5VolumeError : na, "A5 estimated volume conservation error", display = display.data_window)
+plot(a5Research and showEstimatedVolume and curValid and a5VolumeConserved ? curVolumePoc : na, "A5 estimated VPOC", display = display.data_window)
+plot(a5Research and curValid ? currentCommittedBlocks : na, "A5 completed TPO blocks", display = display.data_window)
+
+// A5.1 compatibility presentation. No persistent drawing-object collections are used here.
+bool a51Plot = indicatorEnabled and not a51ObjectMode
+plot(a51Plot and showCurrentLevels and curValid and not newRTH ? curPoc : na, "Compatible TPO POC", color=pocColor, linewidth=2, style=plot.style_linebr)
+plot(a51Plot and showCurrentLevels and curValid and not newRTH ? curVah : na, "Compatible TPO VAH", color=developingColor, style=plot.style_linebr)
+plot(a51Plot and showCurrentLevels and curValid and not newRTH ? curVal : na, "Compatible TPO VAL", color=developingColor, style=plot.style_linebr)
+plot(a51Plot and showProfileMidpoint and curValid and not newRTH ? curProfileMid : na, "Compatible TPO midpoint", color=accentColor, style=plot.style_linebr)
+plot(a51Plot and extendPreviousLevels and prevValid and not newRTH ? prevPoc : na, "Compatible prior POC", color=previousValueColor, style=plot.style_linebr)
+plot(a51Plot and extendPreviousLevels and prevValid and not newRTH ? prevVah : na, "Compatible prior VAH", color=previousValueColor, style=plot.style_linebr)
+plot(a51Plot and extendPreviousLevels and prevValid and not newRTH ? prevVal : na, "Compatible prior VAL", color=previousValueColor, style=plot.style_linebr)
+plot(a51Plot and showInitialBalance and a5Coverage and currentIbRecorded and not newRTH ? currentIbHigh : na, "Compatible IBH", color=secondaryColor, style=plot.style_linebr)
+plot(a51Plot and showInitialBalance and a5Coverage and currentIbRecorded and not newRTH ? currentIbLow : na, "Compatible IBL", color=secondaryColor, style=plot.style_linebr)
+plot(a51Plot and showEstimatedVolume and showEstimatedVolumeLevels and curVolumeValid and a5VolumeConserved and curValid and not newRTH ? curVolumePoc : na, "Compatible estimated VPOC", color=secondaryColor, style=plot.style_linebr)
+plot(a51Plot and showEstimatedVolume and showEstimatedVolumeLevels and curVolumeValid and a5VolumeConserved and curValid and not newRTH ? curVolumeVah : na, "Compatible estimated VAH", color=secondaryColor, style=plot.style_linebr)
+plot(a51Plot and showEstimatedVolume and showEstimatedVolumeLevels and curVolumeValid and a5VolumeConserved and curValid and not newRTH ? curVolumeVal : na, "Compatible estimated VAL", color=secondaryColor, style=plot.style_linebr)
+plot(a5Research ? (curValid ? 1 : 0) : na, "A5.1 current validity", display=display.data_window)
+plot(a5Research ? (prevValid ? 1 : 0) : na, "A5.1 prior validity", display=display.data_window)
+plot(a5Research ? a5ExpectedTpo : na, "A5.1 committed expected TPO", display=display.data_window)
+
+// Group adjacent rows for a compact, screen-anchored readout. Group count is the
+// maximum TPO row count in the band (same grouping convention as chart objects).
+f_a51_band(table t, int col, int index, bool valid, map<int,int> counts, int lo, int hi, float step, bool active, int alo, int ahi, int poc, int valRow, int vahRow, int peak, bool current) =>
+    string priceText = ""
+    string countText = ""
+    color shade = color.new(panelColor, 100)
+    if valid and not na(lo) and not na(hi) and hi >= lo
+        int stride = math.max(1, int(math.ceil((hi-lo+1)/12.0)))
+        int upper = hi-index*stride
+        int lower = math.max(lo,upper-stride+1)
+        if upper >= lo
+            int n = 0
+            for k=lower to upper
+                n := math.max(n, f_tpo_count(counts,k,active,alo,ahi))
+            int width = math.min(10, math.max(0,int(math.round(10.0*n/math.max(peak,1)))))
+            priceText := str.tostring(f_row_low(lower,step),format.mintick)+"–"+str.tostring(f_row_high(upper,step),format.mintick)
+            countText := (width > 0 ? str.substring("||||||||||",0,width) : "")+" "+str.tostring(n)
+            color base = lower <= poc and upper >= poc ? pocColor : upper >= valRow and lower <= vahRow ? (current ? valueAreaColor : previousValueColor) : neutralColor
+            shade := color.new(base,78)
+    table.cell(t,col,index+1,priceText,text_color=textColor,text_size=size.tiny,bgcolor=shade)
+    table.cell(t,col+1,index+1,countText,text_color=textColor,text_size=size.tiny,bgcolor=shade)
+    true
+
+var table a51ProfileTable = table.new(position.middle_right,4,13,bgcolor=color.new(panelColor,10))
+if barstate.islast and indicatorEnabled and a51TableMode
+    table.cell(a51ProfileTable,0,0,"CURRENT TPO",text_color=textColor,bgcolor=color.new(accentColor,65),text_size=size.tiny)
+    table.cell(a51ProfileTable,1,0,curValid ? "MAX/ROW" : "N/A",text_color=textColor,bgcolor=color.new(accentColor,65),text_size=size.tiny)
+    table.cell(a51ProfileTable,2,0,"PRIOR TPO",text_color=textColor,bgcolor=color.new(accentColor,65),text_size=size.tiny)
+    table.cell(a51ProfileTable,3,0,prevValid ? "MAX/ROW" : "N/A",text_color=textColor,bgcolor=color.new(accentColor,65),text_size=size.tiny)
+    for i=0 to 11
+        f_a51_band(a51ProfileTable,0,i,showCurrentProfile and curValid,currentTpo,displayCurrentMinRow,displayCurrentMaxRow,currentRowSize,includeActiveBlock,activeLowRow,activeHighRow,curPocRow,curValRow,curVahRow,curMaxCount,true)
+        f_a51_band(a51ProfileTable,2,i,showPreviousProfile and prevValid,previousTpo,previousMinRow,previousMaxRow,previousRowSize,false,int(na),int(na),prevPocRow,prevValRow,prevVahRow,prevMaxCount,false)

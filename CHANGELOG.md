@@ -4,6 +4,10 @@ All notable repository and public-script changes are recorded here.
 
 ## [Unreleased]
 
+- A5.1 preview: bounded profile calculations, scalar statistic caches, table/plot compatibility mode, footprint automatic configuration and separate coverage diagnostics.
+
+- A5 analytical preview: strict confirmed-session and IB boundaries, row caps, TPO/estimated volume conservation diagnostics, fixed level handles and separate experimental footprint profile. Platform validation pending.
+
 - A2–A4.2: bounded reaction shortlist, timestamp-aware HTF retention and session-aware peer diagnostics. Platform validation pending.
 
 - A2–A4.1: non-fatal Options timeframe validation, bounded Options Levels reconstruction and reaction precomputation, explicit single-date early-close overrides, and Futures Context status diagnostics. Platform validation pending.

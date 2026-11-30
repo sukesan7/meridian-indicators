@@ -8,6 +8,12 @@
 
 <p align="center"><img src="../../assets/screenshots/futures-profile.png" alt="Meridian Futures Profile" width="100%"></p>
 
+## A5 analytical preview
+
+See [A5.1 compatibility and performance](../analytical-modernization-a51.md) for the new display mode and footprint diagnostics.
+
+See the [A5 methodology and testing guide](../analytical-modernization-a5.md) for the integrity checks, supported sessions, footprint companion and remaining runtime validation.
+
 ## Purpose
 
 Futures Profile is the auction layer. It builds current and previous RTH Time Price Opportunity profiles, estimates value and profile structure, and classifies how the current auction relates to the completed prior session.

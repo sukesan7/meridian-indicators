@@ -1,0 +1,308 @@
+//@version=6
+// SPDX-License-Identifier: MPL-2.0
+// Meridian — Footprint Profile (A5 experimental companion)
+// A5.1 footprint: separate row validation, session coverage and map reconciliation.
+// This separate script requires request.footprint() access. No OHLCV substitution.
+indicator("Meridian - Footprint Profile Preview", overlay=true, max_bars_back=5000)
+
+string modeInput = input.string("Auto", "Session", options=["Auto", "US RTH", "UTC day"])
+string mode = modeInput == "Auto" ? (syminfo.type == "crypto" ? "UTC day" : "US RTH") : modeInput
+bool autoTicks = input.bool(true,"Automatic footprint ticks (crypto 1000, other 100)")
+int manualTicks = input.int(1000, "Manual footprint ticks per row", minval=1, maxval=10000)
+int ticks = autoTicks ? (syminfo.type == "crypto" ? 1000 : 100) : manualTicks
+bool showBarFallback = input.bool(true,"Show validated bar footprint POC when session unavailable")
+int va = input.int(70, "Value area % (minimum coverage)", minval=50, maxval=95)
+int imbalance = input.int(300, "Diagonal imbalance %", minval=100, maxval=1000)
+int maxRows = input.int(600, "Maximum session row span", minval=50, maxval=1500)
+int maxBarRows = input.int(200, "Maximum rows per bar", minval=10, maxval=1000)
+int plotHistory = input.int(300, "Recent bars for profile level calculation", minval=20, maxval=2000)
+int earlyDate = input.int(0, "US RTH early close date YYYYMMDD (0=off)", minval=0)
+int earlyHour = input.int(13, "Early close hour", minval=10, maxval=15)
+int earlyMinute = input.int(0, "Early close minute", minval=0, maxval=59)
+string tz = mode == "UTC day" ? "Etc/UTC" : "America/New_York"
+int yy = year(time, tz)
+int mm = month(time, tz)
+int dd = dayofmonth(time, tz)
+int dateKey = yy*10000+mm*100+dd
+int startTs = timestamp(tz, yy, mm, dd, mode == "UTC day" ? 0 : 9, mode == "UTC day" ? 0 : 30)
+int endTs = mode == "UTC day" ? timestamp(tz, yy, mm, dd+1, 0, 0) : timestamp(tz, yy, mm, dd, dateKey == earlyDate ? earlyHour : 16, dateKey == earlyDate ? earlyMinute : 0)
+bool supported = chart.is_standard and timeframe.isintraday and timeframe.in_seconds() >= 60 and timeframe.in_seconds() % 60 == 0 and timeframe.in_seconds() <= 1800
+bool inSession = supported and time >= startTs and time < endTs and (mode == "UTC day" or not na(time(timeframe.period,"0930-1600:23456",tz)))
+float rowSize = ticks * syminfo.mintick
+// One call only. Footprint objects must be checked for na before use.
+footprint fp = request.footprint(ticks, va, imbalance)
+
+f_close(float a, float b) =>
+    not na(a) and not na(b) and math.abs(a-b) <= math.max(0.000001, math.max(math.abs(a),math.abs(b))*0.0000001)
+f_get(map<int,float> m, int k) =>
+    m.contains(k) ? m.get(k) : 0.0
+
+// Row-level audit is evaluated independently of session acceptance. A confirmed
+// bar can be valid even if its session opening or earlier bars are missing.
+int rowCode = 0
+int rowCount = 0
+float rowBuy = 0.0
+float rowSell = 0.0
+int localMin = na
+int localMax = na
+int previous = na
+int buyRun = 0
+int sellRun = 0
+int buyStack = 0
+int sellStack = 0
+if na(fp)
+    rowCode := 1
+else if na(rowSize) or rowSize <= 0
+    rowCode := 6
+else
+    array<volume_row> rows = fp.rows()
+    rowCount := rows.size()
+    if rowCount == 0
+        rowCode := 2
+    else if rowCount > maxBarRows
+        rowCode := 3
+    else
+        for i=0 to rowCount-1
+            volume_row r = rows.get(i)
+            if na(r)
+                if rowCode == 0
+                    rowCode := 4
+            else
+                float lo = r.down_price()
+                float hi = r.up_price()
+                float buy = r.buy_volume()
+                float sell = r.sell_volume()
+                int k = not na(lo) ? int(math.round(lo/rowSize)) : 0
+                int bad = na(lo) or na(hi) ? 4 : math.abs(hi-lo-rowSize) > syminfo.mintick*0.01 ? 5 : math.abs(lo-k*rowSize) > syminfo.mintick*0.01 ? 6 : not na(previous) and k <= previous ? 7 : na(buy) or na(sell) or buy < 0 or sell < 0 ? 8 : 0
+                if bad != 0 and rowCode == 0
+                    rowCode := bad
+                if bad == 0
+                    rowBuy += buy
+                    rowSell += sell
+                    localMin := na(localMin) ? k : math.min(localMin,k)
+                    localMax := na(localMax) ? k : math.max(localMax,k)
+                    bool adjacent = not na(previous) and k == previous+1
+                    buyRun := r.has_buy_imbalance() ? (adjacent ? buyRun+1 : 1) : 0
+                    sellRun := r.has_sell_imbalance() ? (adjacent ? sellRun+1 : 1) : 0
+                    buyStack := math.max(buyStack,buyRun)
+                    sellStack := math.max(sellStack,sellRun)
+                    previous := k
+        if rowCode == 0 and (na(localMin) or not f_close(rowBuy,fp.buy_volume()) or not f_close(rowSell,fp.sell_volume()) or not f_close(rowBuy+rowSell,fp.total_volume()) or not f_close(rowBuy-rowSell,fp.delta()))
+            rowCode := 9
+
+bool validBar = supported and barstate.isconfirmed and rowCode == 0
+float barDelta = validBar ? rowBuy-rowSell : na
+float barDeltaPct = validBar and rowBuy+rowSell > 0 ? 100*barDelta/(rowBuy+rowSell) : na
+int barBuyRun = validBar ? buyStack : na
+int barSellRun = validBar ? sellStack : na
+float feedPoc = na
+float feedVah = na
+float feedVal = na
+float candleVolumeDifference = validBar and not na(volume) ? rowBuy+rowSell-volume : na
+if validBar
+    volume_row p = fp.poc()
+    volume_row h = fp.vah()
+    volume_row l = fp.val()
+    if not na(p)
+        feedPoc := (p.up_price()+p.down_price())*0.5
+    if not na(h)
+        feedVah := h.up_price()
+    if not na(l)
+        feedVal := l.down_price()
+
+var map<int,float> profile = map.new<int,float>()
+var map<int,float> deltaProfile = map.new<int,float>()
+var int activeDate = na
+var int lastTs = na
+var int lastEnd = na
+var int minRow = na
+var int maxRow = na
+var bool coverage = false
+var bool complete = false
+var int observed = 0
+var int missing = 0
+var int blocked = 0
+var int rawValid = 0
+var int firstFailure = 0
+var float sessionBuy = 0.0
+var float sessionSell = 0.0
+var int sessionBuyRuns = 0
+var int sessionSellRuns = 0
+bool process = inSession and barstate.isconfirmed and (na(lastTs) or time > lastTs)
+if process
+    if na(activeDate) or activeDate != dateKey
+        profile := map.new<int,float>()
+        deltaProfile := map.new<int,float>()
+        activeDate := dateKey
+        lastEnd := startTs
+        minRow := na
+        maxRow := na
+        coverage := true
+        complete := false
+        observed := 0
+        missing := 0
+        blocked := 0
+        rawValid := 0
+        firstFailure := 0
+        sessionBuy := 0.0
+        sessionSell := 0.0
+        sessionBuyRuns := 0
+        sessionSellRuns := 0
+    bool timingOk = time == lastEnd and not na(time_close) and time_close > time and time_close <= endTs
+    if not timingOk and firstFailure == 0
+        firstFailure := observed+missing+blocked == 0 ? 10 : 11
+    coverage := coverage and timingOk
+    lastTs := time
+    lastEnd := time_close
+    if rowCode != 0
+        missing += 1
+        coverage := false
+        if firstFailure == 0
+            firstFailure := rowCode
+    else
+        rawValid += 1
+        int nextMin = na(minRow) ? localMin : math.min(minRow,localMin)
+        int nextMax = na(maxRow) ? localMax : math.max(maxRow,localMax)
+        bool spanOk = not na(nextMin) and not na(nextMax) and nextMax-nextMin+1 <= maxRows
+        if not spanOk and firstFailure == 0
+            firstFailure := 12
+        coverage := coverage and spanOk
+        if coverage
+            array<volume_row> rows = fp.rows()
+            for i=0 to rowCount-1
+                volume_row r = rows.get(i)
+                int k = int(math.round(r.down_price()/rowSize))
+                profile.put(k, f_get(profile,k)+r.buy_volume()+r.sell_volume())
+                deltaProfile.put(k, f_get(deltaProfile,k)+r.buy_volume()-r.sell_volume())
+            minRow := nextMin
+            maxRow := nextMax
+            sessionBuy += rowBuy
+            sessionSell += rowSell
+            sessionBuyRuns += buyStack >= 3 ? 1 : 0
+            sessionSellRuns += sellStack >= 3 ? 1 : 0
+            observed += 1
+        else
+            blocked += 1
+    complete := coverage and time_close == endTs
+
+if barstate.isconfirmed and not na(activeDate) and (activeDate != dateKey or time >= endTs) and not complete
+    coverage := false
+    if firstFailure == 0
+        firstFailure := 13
+
+// Recompute only recent outputs; historical session accumulation remains intact.
+// Value area expands one adjacent row at a time until at least target mass is included.
+float total = na
+float vpoc = na
+float vah = na
+float val = na
+float error = na
+float actualShare = na
+float deltaError = na
+float pocDelta = na
+float valueDelta = na
+float maxBuyDeltaPrice = na
+float maxSellDeltaPrice = na
+bool candidate = supported and coverage and not na(minRow) and not na(maxRow) and maxRow-minRow+1 <= maxRows and last_bar_index-bar_index <= plotHistory
+if candidate
+    total := 0.0
+    float peak = -1.0
+    float deltaSum = 0.0
+    float peakBuyDelta = 0.0
+    float peakSellDelta = 0.0
+    int peakBuyRow = na
+    int peakSellRow = na
+    bool deltaBounds = true
+    int poc = minRow
+    float mid = (minRow+maxRow)*0.5
+    for k = minRow to maxRow
+        float v = f_get(profile,k)
+        total += v
+        float dv = f_get(deltaProfile,k)
+        deltaSum += dv
+        deltaBounds := deltaBounds and math.abs(dv) <= v+math.max(1e-6,v*1e-7)
+        if dv > peakBuyDelta
+            peakBuyDelta := dv
+            peakBuyRow := k
+        if dv < peakSellDelta
+            peakSellDelta := dv
+            peakSellRow := k
+        if v > peak or (v == peak and math.abs(k-mid) < math.abs(poc-mid))
+            peak := v
+            poc := k
+    error := total-sessionBuy-sessionSell
+    deltaError := deltaSum-(sessionBuy-sessionSell)
+    if total > 0 and deltaBounds and f_close(total,sessionBuy+sessionSell) and math.abs(deltaError) <= math.max(1e-6,total*1e-7)
+        int lowK = poc
+        int highK = poc
+        float mass = peak
+        while mass < total*va/100 and (lowK > minRow or highK < maxRow)
+            float above = highK < maxRow ? f_get(profile,highK+1) : -1.0
+            float below = lowK > minRow ? f_get(profile,lowK-1) : -1.0
+            if above >= below
+                highK += 1
+                mass += above
+            else
+                lowK -= 1
+                mass += below
+        vpoc := (poc+0.5)*rowSize
+        vah := (highK+1)*rowSize
+        val := lowK*rowSize
+        actualShare := mass/total*100
+        pocDelta := f_get(deltaProfile,poc)
+        valueDelta := 0.0
+        for k = lowK to highK
+            valueDelta += f_get(deltaProfile,k)
+        maxBuyDeltaPrice := not na(peakBuyRow) ? (peakBuyRow+0.5)*rowSize : na
+        maxSellDeltaPrice := not na(peakSellRow) ? (peakSellRow+0.5)*rowSize : na
+bool ready = not na(vpoc)
+int sessionCode = firstFailure != 0 ? firstFailure : supported and coverage and observed > 0 and last_bar_index-bar_index <= plotHistory and not ready ? 14 : 0
+plot(showBarFallback and not ready ? feedPoc : na,"Validated bar POC (not session POC)",color=#94A3B8,style=plot.style_circles,linewidth=1)
+plot(rowCode,"Raw row rejection code (0=pass)",display=display.data_window)
+plot(rowCount,"Raw footprint row count",display=display.data_window)
+plot(sessionCode,"Session failure code",display=display.data_window)
+plot(rawValid,"Row-valid confirmed session bars",display=display.data_window)
+plot(blocked,"Row-valid bars blocked by session integrity",display=display.data_window)
+plot(vpoc,"Footprint session VPOC",color=#38BDF8,linewidth=2,style=plot.style_linebr)
+plot(vah,"Footprint session VAH",color=#C4B5FD,style=plot.style_linebr)
+plot(val,"Footprint session VAL",color=#C4B5FD,style=plot.style_linebr)
+plot(barDelta,"Confirmed bar delta",display=display.data_window)
+plot(barDeltaPct,"Confirmed bar delta %",display=display.data_window)
+plot(ready ? sessionBuy-sessionSell : na,"Session CVD (covered)",display=display.data_window)
+plot(barBuyRun,"Longest consecutive buy imbalance rows",display=display.data_window)
+plot(barSellRun,"Longest consecutive sell imbalance rows",display=display.data_window)
+plot(ready ? sessionBuyRuns : na,"Bars with 3+ stacked buy imbalances",display=display.data_window)
+plot(ready ? sessionSellRuns : na,"Bars with 3+ stacked sell imbalances",display=display.data_window)
+plot(feedPoc,"Provider bar POC",display=display.data_window)
+plot(feedVah,"Provider bar VAH",display=display.data_window)
+plot(feedVal,"Provider bar VAL",display=display.data_window)
+plot(candleVolumeDifference,"Footprint minus chart volume (diagnostic only)",display=display.data_window)
+plot(error,"Session volume conservation error",display=display.data_window)
+plot(actualShare,"Session value area coverage %",display=display.data_window)
+plot(deltaError,"Session delta conservation error",display=display.data_window)
+plot(pocDelta,"Session VPOC net delta",display=display.data_window)
+plot(valueDelta,"Session value area net delta",display=display.data_window)
+plot(maxBuyDeltaPrice,"Largest positive net delta row price",display=display.data_window)
+plot(maxSellDeltaPrice,"Largest negative net delta row price",display=display.data_window)
+var table hud = table.new(position.top_right,2,10,bgcolor=#090E17)
+if barstate.islast
+    table.cell(hud,0,0,"Meridian - Footprint",text_color=color.white,bgcolor=#6947B5)
+    table.cell(hud,1,0,"A5.1 PREVIEW",text_color=color.white,bgcolor=#6947B5)
+    table.cell(hud,0,1,"Session / row size",text_color=color.white)
+    table.cell(hud,1,1,mode+" / "+str.tostring(rowSize),text_color=color.white)
+    table.cell(hud,0,2,"Current rows / code",text_color=color.white)
+    table.cell(hud,1,2,str.tostring(rowCount)+" / "+str.tostring(rowCode)+(barstate.isconfirmed ? "" : " (live)"),text_color=rowCode == 0 ? #2DD4BF : #FBBF24)
+    table.cell(hud,0,3,"Valid raw / accepted",text_color=color.white)
+    table.cell(hud,1,3,str.tostring(rawValid)+" / "+str.tostring(observed),text_color=color.white)
+    table.cell(hud,0,4,"Rejected / blocked",text_color=color.white)
+    table.cell(hud,1,4,str.tostring(missing)+" / "+str.tostring(blocked),text_color=color.white)
+    table.cell(hud,0,5,"Session failure code",text_color=color.white)
+    table.cell(hud,1,5,str.tostring(sessionCode),text_color=sessionCode == 0 ? #2DD4BF : #FBBF24)
+    table.cell(hud,0,6,"Coverage",text_color=color.white)
+    table.cell(hud,1,6,not supported ? "USE STANDARD 1-30M" : ready ? (complete ? "COMPLETE" : "DEVELOPING") : "UNAVAILABLE / INCOMPLETE",text_color=ready ? #2DD4BF : #FBBF24)
+    table.cell(hud,0,7,"Session delta",text_color=color.white)
+    table.cell(hud,1,7,ready ? str.tostring(sessionBuy-sessionSell,"#.##") : "n/a",text_color=color.white)
+    table.cell(hud,0,8,"Row conservation",text_color=color.white)
+    table.cell(hud,1,8,ready ? "PASS" : "NOT VERIFIED",text_color=ready ? #2DD4BF : #FBBF24)
+    table.cell(hud,0,9,"Volume / delta error",text_color=color.white)
+    table.cell(hud,1,9,not na(error) and not na(deltaError) ? str.tostring(error,"#.########")+" / "+str.tostring(deltaError,"#.########") : "n/a",text_color=color.white)
