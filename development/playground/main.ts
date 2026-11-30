@@ -6,6 +6,7 @@ import { auditBars, isIntradayMinutes, type MarketKind } from '../../src/typescr
 import { sessionLevels } from '../../src/typescript/core/session-levels';
 import { futuresLevels, type Anchor, type FibAnchor } from '../../src/typescript/core/futures-levels';
 import { futuresFixtureBars } from '../../src/typescript/core/futures-fixtures';
+import { IncrementalBars, vwapReducer, vwapSummary } from '../../src/typescript/core/incremental';
 import './style.css';
 
 function element<T extends HTMLElement>(id: string): T {
@@ -46,11 +47,20 @@ function mount() {
       bars = bars.filter(b => b.time < end);
     }
     const audit = auditBars(bars, minutes);
-    element('audit').textContent = JSON.stringify({ bars: bars.length, intervalMinutes: minutes, ...audit }, null, 2);
+    const referenceStarted = performance.now();
+    const reference = new IncrementalBars(vwapReducer);
+    reference.rebuild(bars);
+    const referenceMs = performance.now() - referenceStarted;
+    const referenceAudit = { ...vwapSummary(reference.state), scope: 'Entire fixture; not session anchored', calculationMs: referenceMs };
+    const calculationStarted = performance.now();
     const settings = { minutes, anchor: anchor.value as Anchor, dayBasis: basis.value as 'RTH' | 'Full Futures Session', fib: fib.checked, fibAnchor: fibAnchor.value as FibAnchor, clusters: clusters.checked, showDay: prior.checked, bands: bands.checked ? [1,2] : [] };
     const result = futures ? futuresLevels(bars, settings) : undefined;
     const latest = result ? { frame: result.frames.at(-1), clusters: result.clusters, lastConfirmedEvent: result.lastEvent } : sessionLevels(bars, minutes).at(-1);
+    const calculationMs = performance.now() - calculationStarted;
+    const diagnostics = { bars: bars.length, intervalMinutes: minutes, ...audit, reference: referenceAudit, calculationMs };
+    element('audit').textContent = JSON.stringify(diagnostics, null, 2);
     element('levels').textContent = JSON.stringify(latest, null, 2);
+    const chartStarted = performance.now();
     const instance = new Vela('#chart', { data: bars, timeframe: `${minutes}`, live: false, theme: 'dark' });
     chart = instance;
     const handle = instance.addNativeIndicator(kind === 'index-futures' ? FUTURES_LEVELS : OPTIONS_LEVELS,
@@ -58,7 +68,10 @@ function mount() {
     let failed = false;
     handle.on('error', ({ error }) => { failed = true; if (current === revision) report(String(error), true); });
     instance.ready().then(() => {
-      if (current === revision && !failed) report(`Chart ready · ${bars.length} synthetic bars · ${minutes}m`);
+      if (current === revision && !failed) {
+        report(`Chart ready · ${bars.length} synthetic bars · ${minutes}m`);
+        element('audit').textContent = JSON.stringify({ ...diagnostics, sdkReadyMs: performance.now() - chartStarted }, null, 2);
+      }
     }).catch(error => { if (current === revision) report(String(error), true); });
   } catch (error) { dispose(); report(String(error), true); }
 }

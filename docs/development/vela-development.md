@@ -1,5 +1,7 @@
 # Vela development playground
 
+See [B0 native infrastructure](./native-infrastructure.md) for the shared contracts, incremental reference engine and calendar coverage audit. The existing indicators remain partial previews.
+
 The Phase 1 Futures Levels playground uses extended-hours synthetic fixtures and supports anchor, prior-day basis, Fibonacci and confluence settings. See [Futures Levels native guide](./futures-levels-vela.md).
 
 [Documentation index](../README.md) · [Vela integration](../vela.md)
