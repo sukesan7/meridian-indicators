@@ -26,7 +26,7 @@ The Pine v6 indicators remain available for TradingView and for testing in the V
 
 ## Install in a Vela SDK host
 
-The hosted Vela website documents Pine editing. Native TypeScript registration requires a host application using the Vela SDK. The adapter targets the documented public `@luxalgo/vela/plugin` API and npm release 0.10.19; its compile and browser verification are still pending.
+The hosted Vela website documents Pine editing. Native TypeScript registration requires a host application using the Vela SDK. The adapter targets the documented public `@luxalgo/vela/plugin` API and npm release 0.10.19; the pinned SDK typecheck and playground build have passed CI. An initial synthetic Futures Levels browser smoke test was observed; comprehensive browser, live-data and Pine-parity verification remain pending.
 
 From the repository root:
 
@@ -72,7 +72,7 @@ The following original preview rules describe Options Levels. For Futures Levels
 
 Use the [development playground](./development/vela-development.md) for deterministic browser smoke tests. The native catalog checker is `python tools/validate_native.py`.
 
-`npm test` compiles the pure calculation core and runs the included deterministic Node tests. It does not exercise Vela. `npm run typecheck` requires the installed SDK. The original repository's Python validation should also run after applying this overlay:
+`npm test` compiles the pure calculation core and runs the included deterministic Node tests. It does not exercise Vela. `npm run typecheck` requires the installed SDK. Run the repository Python validation from the repository root:
 
 ```sh
 python -m unittest discover -s tools -p "test_*.py"
@@ -86,4 +86,4 @@ Before calling either native port stable: compile against pinned Vela, mount and
 
 Separate market data, session calendars, time-series math, analytical models, and Vela rendering. Preserve raw inputs and confirmed-versus-developing state. Add provider-specific adapters for multi-symbol series and true order-flow data only when entitled. Reuse the pure models for research and replay. Keep Futures Setups daily/research as presentation modes over a single qualification model.
 
-Pine paths and versions remain unchanged. Native readiness is tracked in the [Vela manifest](../src/typescript/manifest.json) separately from the [Pine manifest](../manifest.json).
+Public Pine paths remain unchanged; individual Pine maturity and versions are tracked separately from the repository release. Native readiness is tracked in the [Vela manifest](../src/typescript/manifest.json) separately from the [Pine manifest](../manifest.json).

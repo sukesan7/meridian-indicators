@@ -4,48 +4,30 @@ All notable repository and public-script changes are recorded here.
 
 ## [Unreleased]
 
-- A8.1: restore a price-aligned TPO histogram using bounded independent box handles; retain the compatibility table and legacy renderer. Simplify Options Context guides and HUD, brighten RVOL, and add Options Levels opening-range extensions and muted green/red bands and zones.
+## [0.5.0] — 2026-11-30
 
-- A8/A9: unified muted Futures and brighter Options presentation; compact dashboards and optional technical details; independent profile labels and a current/prior value summary.
-- Options Levels: visible daily VWAP ±1σ/±2σ, separate first-five-minute range display and conservative Monday-anchored regular-session Weekly VWAP. Existing analytical OR duration and reaction scoring are unchanged.
-- Options Context: optional HUD scores and threshold guides; static cross-platform alert messages instead of unsupported placeholders.
-- Futures Setups is experimental; the Research build and candidate diagnostics are development-only.
-- Organized native source under `src/typescript/`, retained public Pine paths, archived phase reports and superseded diagnostics, updated manifests and documentation. Hosted/live validation remains pending.
+### Indicator modernization
 
+- Modernized Futures Levels, Futures Context, Futures Profile, Options Levels and Options Context with stronger session, coverage, confirmation and bounded-calculation logic.
+- Improved cross-platform Pine compatibility, including fixed drawing handles, timeframe handling, higher-timeframe retention, peer-data diagnostics and bounded rendering modes.
+- Reduced repeated calculations, bounded historical reconstruction and added regression tests; actual loading time depends on the platform, data and settings.
+- Restored a price-aligned TPO histogram with a compatibility-table fallback. Estimated volume remains distinct from exchange-native volume-at-price.
+- Added daily VWAP deviation bands, a separate five-minute opening-range display with extensions and optional regular-session Weekly VWAP to Options Levels.
+- Simplified Options Context guides and dashboards, brightened participation bars, and adopted distinct Futures and Options palettes.
+- Kept Futures Setups experimental and moved its research build and the separate entitlement-dependent Footprint Profile Preview into development tooling.
 
-- A7 audit: reduce repeated setup objectives, pivot pruning and nominal RTH baseline storage; harden invalid profile/outcome data, native session references, confluence and interaction episodes; add regression tests and audit notes. Platform validation pending.
+### Project and developer infrastructure
 
-- A6.1 preview: bounded request and chart history, performance presets, immutable zone authority cache, HTF readiness and candidate-accounting diagnostics.
+- Refreshed Vaelorn Labs branding, the public catalog, installation guides and indicator documentation; retained both TradingView and Vela Charts Pine workflows.
+- Organized native previews under `src/typescript/`, consolidated useful diagnostics under `development/` and archived engineering phase reports.
+- Added a synthetic Vela SDK playground, pinned dependencies, shared data contracts, explicit calendar coverage, a revision-safe incremental reference engine and automated calculation tests.
+- Added native catalog validation, SDK typechecking and playground builds to CI. Further native indicator ports are deferred.
 
-- A6 preview: causal setup qualification, bounded evaluation, confirmed HTF coverage, conservative modeled outcomes and compatible rendering.
+### Release limitations
 
-- A5.1 preview: bounded profile calculations, scalar statistic caches, table/plot compatibility mode, footprint automatic configuration and separate coverage diagnostics.
-
-- A5 analytical preview: strict confirmed-session and IB boundaries, row caps, TPO/estimated volume conservation diagnostics, fixed level handles and separate experimental footprint profile. Platform validation pending.
-
-- A2–A4.2: bounded reaction shortlist, timestamp-aware HTF retention and session-aware peer diagnostics. Platform validation pending.
-
-- A2–A4.1: non-fatal Options timeframe validation, bounded Options Levels reconstruction and reaction precomputation, explicit single-date early-close overrides, and Futures Context status diagnostics. Platform validation pending.
-
-- A2–A4 preview: strengthen Options Levels reaction evidence and session references, Futures Context same-time participation and aligned intermarket models, and Options Context dependency-free RVOL and evidence coverage. Hosted live and numerical validation pending.
-
-- Futures Levels A1.1: skip input-disabled tracking and research work, reuse calendar calculations, reduce historical time-marker traversal and omit hidden confluence name construction. Preserve A1 preview version and alert schema; hosted performance and numerical parity pending.
-
-- Futures Levels 0.3.0-preview (A1): strict observed-session ranges, missing-data-aware stable VWAP, family-capped confluence and contact-gated scalar interactions; add optional research counts. No footprint dependency or visual redesign. Hosted live parity remains pending.
-- A0.1: replace 13 fixed reference and Fibonacci line handles with individual handles; PDH line and labels observed rendering on hosted QQQ.
-
-- Replace 24 fixed Futures Levels label handles with individually persisted handles for Vela compatibility testing; keep analytical logic and Pine release metadata unchanged until validated.
-- Add Pine compatibility diagnostics, risk inventory and cross-platform release gates.
-
-- Expand the native Futures Levels preview with nominal futures sessions, anchored VWAP, prior-period references, Fibonacci, confluence and confirmed interaction calculations.
-- Add extended-hours synthetic fixtures, playground controls and regression tests. Pine scripts remain unchanged.
-
-- Add the native Vela development playground, deterministic fixtures, shared market-data utilities and native catalog validation.
-- Extend CI to test and typecheck TypeScript and build the playground.
-
-- Refresh public documentation and Vaelorn Labs branding.
-- Keep Pine and TypeScript indicator entry points together and move npm configuration to the root.
-- No change to Pine indicator calculations or Pine release versions.
+- Public Pine indicators retain their individual preview or experimental maturity labels. Static checks and previous chart smoke tests do not establish full live-market correctness or identical cross-platform outputs.
+- Futures Context on 1-minute Vela charts, live session transitions, drawing persistence and real futures/footprint coverage require further validation. TradingView calculation limits and data entitlements may restrict some scripts.
+- Native Futures and Options Levels are partial development previews, not Pine-equivalent or live-data-ready indicators. Gallery images show earlier builds until refreshed.
 
 ## [0.2.0] — 2026-09-07
 

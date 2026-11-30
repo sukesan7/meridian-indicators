@@ -91,7 +91,7 @@ Same-time baselines need comparable history. Early closes and missing bars can r
 
 ## Calculation details and data integrity
 
-A3 (0.3.0-preview) supersedes the older baseline and scoring description where different. The existing visual and alert interfaces remain, with a preview version in dynamic alert metadata.
+A3 (0.3.0-preview) supersedes the older baseline and scoring description where different. Later updates simplified the presentation. Dynamic alert metadata retains the indicator preview version.
 
 - Same-time bar volume, cumulative volume and developing range are stored as separate historical observations. The current session is excluded until the next session begins. A session must have the exact configured opening and closing boundaries, aligned minute candles and an uninterrupted valid prefix to qualify as complete. With the incomplete-session exclusion disabled, only the observed valid prefix may enter the per-slot history. A slot must have the configured minimum sample count; invalid or zero denominators produce unavailable ratios. Missing data is not replaced with zero.
 - A date guard prevents a second commitment of the same session into the same slot under ordinary execution. It does not prove runtime rollback safety. RTH VWAP uses a weighted centered-moment variance calculation and rejects an incomplete or missing-volume anchor. Cross counts are restricted to the current session.

@@ -13,7 +13,7 @@
       "source": "src/typescript/futures/meridian-futures-levels.ts",
       "validation": {
         "core_tests": "passed-local-fixture",
-        "sdk_typecheck": "pending",
+        "sdk_typecheck": "passed-ci",
         "browser": "pending",
         "pine_parity": "pending"
       }
@@ -48,7 +48,7 @@
   ],
   "validation": {
     "core_tests": "passed",
-    "sdk_typecheck": "pending",
+    "sdk_typecheck": "passed-ci",
     "browser": "pending",
     "pine_parity": "pending"
   }

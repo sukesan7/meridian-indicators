@@ -21,5 +21,6 @@ The guides explain each reference, interpretation, input, data limitation and al
 - [Performance](./pine-performance.md)
 - [Development and experimental indicators](../development/README.md)
 - [Native SDK playground](./development/vela-development.md)
+- [Native infrastructure](./development/native-infrastructure.md)
 - [Native Futures Levels](./development/futures-levels-vela.md)
 - [Archived engineering reports](./archive/README.md)

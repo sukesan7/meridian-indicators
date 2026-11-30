@@ -26,7 +26,7 @@ Futures Levels is the objective location layer for index futures. It tracks sess
 
 ## v0.3 analytical preview (A1)
 
-This preview changes the calculations, not the visual design. The earlier screenshots describe layout rather than evidence of v0.3 parity.
+The A1 preview introduced analytical changes; subsequent updates also redesigned the visual presentation. Earlier screenshots are illustrative and do not establish current visual or numerical parity.
 
 - **Range integrity:** OR and IB use only chart candles wholly inside their configured windows. Confirmation requires an observed opening boundary, contiguous valid candles and an exact closing boundary. A chart interval that straddles the boundary cannot provide the missing price detail. The RTH open must be observed at its actual configured start. The RTH start setting must match the single daytime RTH session. Missing or misaligned ranges are withheld rather than fabricated.
 - **Prior sessions:** custom previous RTH high/low requires a complete observed nominal RTH session, including its configured close. Shortened or partial sessions are withheld; exchange daily/weekly references still use confirmed higher-timeframe bars. Overnight values are tied to the observed trading-day identity and require a contiguous opening-to-closing window for confirmed use. No authoritative exchange holiday calendar is included; an entirely absent session cannot be detected from chart data alone.

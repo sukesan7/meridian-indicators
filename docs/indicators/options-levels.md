@@ -125,7 +125,7 @@ Use [Options Context](./options-context.md) to decide whether the current enviro
 
 ## Calculation details and data integrity
 
-A2 (0.4.0-preview) supersedes the previous calculation descriptions where they differ. The chart layout and alert names are unchanged.
+A2 (0.4.0-preview) supersedes previous calculation descriptions where they differ. Later visual updates changed the chart presentation; see the reading guide above.
 
 - Daily ATR normalization uses confirmed regular-session daily ATR only; warmup is unavailable, not a chart-ATR substitute. Previous-day custom RTH references require a complete observed session. Previous-week high/low now use confirmed exchange regular-session weekly bars, not the previous custom-session aggregation.
 - Premarket and OR references require their configured opening boundary, contiguous standard minute candles and an exact ending boundary for confirmation. Developing premarket remains available while its observed prefix is valid. Missing premarket coverage withholds the reference after RTH begins. Shortened sessions are conservatively excluded; no exchange calendar is inferred.

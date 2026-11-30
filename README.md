@@ -21,6 +21,8 @@ The indicators help traders identify important price levels, understand market c
 
 Options indicators are applied to the underlying stock or ETF (such as SPY), not the individual option contract.
 
+The Pine editions are the public trading-chart scripts. They remain previews, with Futures Setups experimental. TypeScript links are partial SDK development previews, not scripts for the hosted Vela Pine editor.
+
 ## Getting started
 
 Choose an indicator from the catalog and follow the instructions for your charting platform.
