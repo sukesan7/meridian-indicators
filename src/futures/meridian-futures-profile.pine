@@ -55,7 +55,6 @@ int a5MaxSessionRows = input.int(600, "Maximum analytical rows per session", min
 int a5EarlyDate = input.int(0, "Early close date (YYYYMMDD; 0 = off)", minval = 0, group = G_INTEGRITY)
 int a5EarlyHour = input.int(13, "Early close hour", minval = 0, maxval = 23, group = G_INTEGRITY)
 int a5EarlyMinute = input.int(0, "Early close minute", minval = 0, maxval = 59, group = G_INTEGRITY)
-// A5.1 bounded analytics and collection-independent display.
 bool a5Research = input.bool(false, "Show profile integrity research values", group = G_INTEGRITY)
 int a51History = input.int(600, "Recent profile analytics bars (0 = full history)", minval = 0, maxval = 5000, group = G_INTEGRITY)
 string a51Display = input.string("Compatible", "Profile rendering", options = ["Compatible", "Chart objects", "Plots only"], group = G_INTEGRITY)
@@ -1004,8 +1003,6 @@ if barstate.isconfirmed and inRTH and curValid and prevValid
 bool poorHighRepaired = inRTH and curValid and prevValid and prevPoorHigh and high > prevProfileHigh
 bool poorLowRepaired = inRTH and curValid and prevValid and prevPoorLow and low < prevProfileLow
 bool previousSinglePrintOverlap = false
-// A qualifying single-print zone is a run of interior rows with one TPO.
-// For touch alerts, inspect only rows intersecting this candle; no full zone rebuild.
 if alertSinglePrints and inRTH and curValid and prevValid and previousRowSize > 0 and not na(low) and not na(high)
     int a51TouchLo = math.max(previousMinRow + 1, int(math.floor(low / previousRowSize)) - 1)
     int a51TouchHi = math.min(previousMaxRow - 1, int(math.floor(high / previousRowSize)))
@@ -1328,7 +1325,6 @@ plot(a5Research ? a5VolumeError : na, "A5 estimated volume conservation error", 
 plot(a5Research and showEstimatedVolume and curValid and a5VolumeConserved ? curVolumePoc : na, "A5 estimated VPOC", display = display.data_window)
 plot(a5Research and curValid ? currentCommittedBlocks : na, "A5 completed TPO blocks", display = display.data_window)
 
-// A5.1 compatibility presentation. No persistent drawing-object collections are used here.
 bool a51Plot = indicatorEnabled and not a51ObjectMode
 plot(a51Plot and showCurrentLevels and curValid and not newRTH ? curPoc : na, "Compatible TPO POC", color=pocColor, linewidth=2, style=plot.style_linebr)
 plot(a51Plot and showCurrentLevels and curValid and not newRTH ? curVah : na, "Compatible TPO VAH", color=developingColor, style=plot.style_linebr)
@@ -1346,8 +1342,6 @@ plot(a5Research ? (curValid ? 1 : 0) : na, "A5.1 current validity", display=disp
 plot(a5Research ? (prevValid ? 1 : 0) : na, "A5.1 prior validity", display=display.data_window)
 plot(a5Research ? a5ExpectedTpo : na, "A5.1 committed expected TPO", display=display.data_window)
 
-// Group adjacent rows for a compact, screen-anchored readout. Group count is the
-// maximum TPO row count in the band (same grouping convention as chart objects).
 f_a51_band(table t, int col, int index, bool valid, map<int,int> counts, int lo, int hi, float step, bool active, int alo, int ahi, int poc, int valRow, int vahRow, int peak, bool current) =>
     string priceText = ""
     string countText = ""
