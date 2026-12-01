@@ -2,6 +2,33 @@
 
 All notable repository and public-script changes are recorded here.
 
+## [Unreleased]
+
+## [0.5.0] — 2026-11-30
+
+### Indicator modernization
+
+- Modernized Futures Levels, Futures Context, Futures Profile, Options Levels and Options Context with stronger session, coverage, confirmation and bounded-calculation logic.
+- Improved cross-platform Pine compatibility, including fixed drawing handles, timeframe handling, higher-timeframe retention, peer-data diagnostics and bounded rendering modes.
+- Reduced repeated calculations, bounded historical reconstruction and added regression tests; actual loading time depends on the platform, data and settings.
+- Restored a price-aligned TPO histogram with a compatibility-table fallback. Estimated volume remains distinct from exchange-native volume-at-price.
+- Added daily VWAP deviation bands, a separate five-minute opening-range display with extensions and optional regular-session Weekly VWAP to Options Levels.
+- Simplified Options Context guides and dashboards, brightened participation bars, and adopted distinct Futures and Options palettes.
+- Kept Futures Setups experimental and moved its research build and the separate entitlement-dependent Footprint Profile Preview into development tooling.
+
+### Project and developer infrastructure
+
+- Refreshed Vaelorn Labs branding, the public catalog, installation guides and indicator documentation; retained both TradingView and Vela Charts Pine workflows.
+- Organized native previews under `src/typescript/`, consolidated useful diagnostics under `development/` and archived engineering phase reports.
+- Added a synthetic Vela SDK playground, pinned dependencies, shared data contracts, explicit calendar coverage, a revision-safe incremental reference engine and automated calculation tests.
+- Added native catalog validation, SDK typechecking and playground builds to CI. Further native indicator ports are deferred.
+
+### Release limitations
+
+- Public Pine indicators retain their individual preview or experimental maturity labels. Static checks and previous chart smoke tests do not establish full live-market correctness or identical cross-platform outputs.
+- Futures Context on 1-minute Vela charts, live session transitions, drawing persistence and real futures/footprint coverage require further validation. TradingView calculation limits and data entitlements may restrict some scripts.
+- Native Futures and Options Levels are partial development previews, not Pine-equivalent or live-data-ready indicators. Gallery images show earlier builds until refreshed.
+
 ## [0.2.0] — 2026-09-07
 
 ### Catalog design system

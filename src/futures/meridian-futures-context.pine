@@ -1,6 +1,6 @@
 //@version=6
 // SPDX-License-Identifier: MPL-2.0
-// Meridian — Futures Context · v0.2.0
+// Meridian — Futures Context · v0.3.0-preview
 
 indicator(
      title = "Meridian - Futures Context",
@@ -105,22 +105,23 @@ float plotCap = input.float(4.0, "Visual plot cap", minval = 1.5, maxval = 20.0,
      tooltip = "Caps extreme values visually without changing dashboard calculations or alerts.")
 bool showPlotValues = input.bool(false, "Show plot values on scale/status", group = G_PLOTS)
 
-color accentColor = input.color(#8B5CF6, "Brand / header", group = G_THEME)
-color secondaryColor = input.color(#C4B5FD, "Secondary", group = G_THEME)
-color participationColor = input.color(#2DD4BF, "Participation", group = G_THEME)
-color volatilityColor = input.color(#FBBF24, "Volatility / warning", group = G_THEME)
-color bullishColor = input.color(#2DD4BF, "Bullish", group = G_THEME)
-color bearishColor = input.color(#F87171, "Bearish", group = G_THEME)
-color informationColor = input.color(#38BDF8, "Information", group = G_THEME)
-color pendingColor = input.color(#A1A1AA, "Pending / developing", group = G_THEME)
-color warningColor = input.color(#FBBF24, "Transition / warning", group = G_THEME)
-color neutralColor = input.color(#94A3B8, "Neutral", group = G_THEME)
-color panelColor = input.color(#090E17, "Dashboard background", group = G_THEME)
-color borderColor = input.color(#334155, "Dashboard border", group = G_THEME)
-color textColor = input.color(#F8FAFC, "Dashboard text", group = G_THEME)
+color accentColor = input.color(#8B73C9, "Brand / header", group = G_THEME)
+color secondaryColor = input.color(#C8BCE9, "Secondary", group = G_THEME)
+color participationColor = input.color(#B6A0E6, "Participation", group = G_THEME)
+color volatilityColor = input.color(#D8B477, "Volatility / warning", group = G_THEME)
+color bullishColor = input.color(#B6A0E6, "Bullish", group = G_THEME)
+color bearishColor = input.color(#C77DAA, "Bearish", group = G_THEME)
+color informationColor = input.color(#A5A6C7, "Information", group = G_THEME)
+color pendingColor = input.color(#9C9DAA, "Pending / developing", group = G_THEME)
+color warningColor = input.color(#D8B477, "Transition / warning", group = G_THEME)
+color neutralColor = input.color(#A3A6B4, "Neutral", group = G_THEME)
+color panelColor = input.color(#111119, "Dashboard background", group = G_THEME)
+color borderColor = input.color(#343240, "Dashboard border", group = G_THEME)
+color textColor = input.color(#ECEAF2, "Dashboard text", group = G_THEME)
 int cardTransparency = input.int(86, "Card transparency", minval = 70, maxval = 95, group = G_THEME)
 
 bool showDashboard = input.bool(true, "Show context dashboard", group = G_DASH)
+bool a8Details = input.bool(false, "Detailed dashboard", group = G_DASH)
 string dashboardTextSize = input.string("Small", "Dashboard text size", options = ["Tiny", "Small", "Normal"], group = G_DASH)
 bool enableDynamicAlerts = input.bool(false, "Enable dynamic JSON alert() calls", group = G_DASH,
      tooltip = "Create an alert using Any alert() function call. Events are emitted only on confirmed bars.")
@@ -135,8 +136,8 @@ f_safe_ratio(float numerator, float denominator) =>
     not na(numerator) and not na(denominator) and math.abs(denominator) > 1e-12 ? numerator / denominator : na
 
 f_zscore(float source, int length) =>
-    float meanValue = ta.sma(source, length)
-    float deviation = ta.stdev(source, length)
+    float meanValue = ta.sma(source, length)[1]
+    float deviation = ta.stdev(source, length)[1]
     not na(deviation) and deviation > 1e-12 ? (source - meanValue) / deviation : na
 
 f_ratio_text(float value) =>
@@ -194,141 +195,163 @@ f_regime_color(int code) =>
         9  => neutralColor
         => warningColor
 
-f_peer_metrics(float peerClose) =>
-    float chartOneBar = close > 0.0 and close[1] > 0.0 ? math.log(close / close[1]) : na
-    float peerOneBar = peerClose > 0.0 and peerClose[1] > 0.0 ? math.log(peerClose / peerClose[1]) : na
-    float corr = ta.correlation(chartOneBar, peerOneBar, betaLength)
-    float chartDev = ta.stdev(chartOneBar, betaLength)
-    float peerDev = ta.stdev(peerOneBar, betaLength)
-    float beta = not na(corr) and not na(peerDev) and peerDev > 1e-12 ? corr * chartDev / peerDev : na
-    float chartHorizon = close > 0.0 and close[relativeHorizon] > 0.0 ? math.log(close / close[relativeHorizon]) : na
-    float peerHorizon = peerClose > 0.0 and peerClose[relativeHorizon] > 0.0 ? math.log(peerClose / peerClose[relativeHorizon]) : na
-    float residual = not na(beta) and not na(chartHorizon) and not na(peerHorizon) ? chartHorizon - beta * peerHorizon : na
-    float residualZ = f_zscore(residual, relativeZLength)
-    [residualZ, corr, beta, peerHorizon]
+float minimumPeerCorrelation = input.float(0.25, "Minimum absolute peer correlation", minval = 0.0, maxval = 1.0, step = 0.05, group = G_RS)
 
-bool inRTH = not na(time(timeframe.period, rthSession, sessionTimezone))
+f_peer_metrics(float peerClose, int peerTime, float chartOneBar, float chartHorizon) =>
+    bool aligned = not na(peerClose) and peerTime == time
+    float peerOneBar = aligned and aligned[1] and peerClose > 0.0 and peerClose[1] > 0.0 ? math.log(peerClose / peerClose[1]) : na
+    float pairedChart = not na(peerOneBar) ? chartOneBar : na
+    float pairCount = math.sum(not na(pairedChart) and not na(peerOneBar) ? 1.0 : 0.0, betaLength)
+    float corrRaw = ta.correlation(pairedChart, peerOneBar, betaLength)
+    float chartDev = ta.stdev(pairedChart, betaLength)
+    float peerDev = ta.stdev(peerOneBar, betaLength)
+    float corr = pairCount[1] == betaLength ? corrRaw[1] : na
+    float beta = not na(corr) and not na(peerDev[1]) and peerDev[1] > 1e-12 ? corr * chartDev[1] / peerDev[1] : na
+    float horizonCount = math.sum(aligned ? 1.0 : 0.0, relativeHorizon + 1)
+    float peerHorizon = horizonCount == relativeHorizon + 1 and peerClose > 0.0 and peerClose[relativeHorizon] > 0.0 ? math.log(peerClose / peerClose[relativeHorizon]) : na
+    float residual = not na(beta) and not na(chartHorizon) and not na(peerHorizon) ? chartHorizon - beta * peerHorizon : na
+    float residualMean = ta.sma(residual, relativeZLength)
+    float residualDev = ta.stdev(residual, relativeZLength)
+    float residualCount = math.sum(not na(residual) ? 1.0 : 0.0, relativeZLength)
+    float residualZ = residualCount[1] == relativeZLength and not na(residual) and residualDev[1] > 1e-12 and math.abs(corr) >= minimumPeerCorrelation ? (residual - residualMean[1]) / residualDev[1] : na
+    [residualZ, corr, beta, peerHorizon, pairCount[1], residualCount[1]]
+
+bool aRawRth = not na(time(timeframe.period, rthSession, sessionTimezone))
 int localYear = year(time, sessionTimezone)
 int localMonth = month(time, sessionTimezone)
 int localDay = dayofmonth(time, sessionTimezone)
 int rthDateKey = localYear * 10000 + localMonth * 100 + localDay
+int aEarlyDate = input.int(0, "Early close date (YYYYMMDD; 0 = off)", minval = 0, maxval = 20991231, group = G_SESSION)
+int aEarlyHour = input.int(13, "Early close hour", minval = 0, maxval = 23, group = G_SESSION)
+int aEarlyMinute = input.int(0, "Early close minute", minval = 0, maxval = 59, group = G_SESSION)
+int aEarlyMinutes = aEarlyHour * 60 + aEarlyMinute
+bool aShortenedDay = aEarlyDate > 0 and rthDateKey == aEarlyDate and aEarlyMinutes > (rthOpenHour * 60 + rthOpenMinute) and aEarlyMinutes < (rthCloseHour * 60 + rthCloseMinute)
+int aEarlyTs = timestamp(sessionTimezone, year(time, sessionTimezone), month(time, sessionTimezone), dayofmonth(time, sessionTimezone), aEarlyHour, aEarlyMinute)
+bool inRTH = aRawRth and (not aShortenedDay or time < aEarlyTs and time_close <= aEarlyTs)
 bool newRTH = inRTH and (not inRTH[1] or rthDateKey != rthDateKey[1])
 
 float timeframeSeconds = timeframe.in_seconds()
-int timeframeMinutes = timeframe.isintraday ? int(math.round(timeframeSeconds / 60.0)) : 0
-bool supportedTimeframe = timeframe.isintraday and timeframeSeconds >= 60.0 and timeframeMinutes <= maximumSupportedMinutes
+int timeframeMinutes = timeframe.isintraday ? int(timeframeSeconds / 60.0) : 0
+bool supportedTimeframe = timeframe.isintraday and timeframeSeconds >= 60.0 and timeframeSeconds % 60.0 == 0 and timeframeMinutes <= maximumSupportedMinutes
 int timeframeMilliseconds = supportedTimeframe ? int(timeframeSeconds * 1000.0) : 0
 int rthStartTimestamp = timestamp(sessionTimezone, localYear, localMonth, localDay, rthOpenHour, rthOpenMinute)
-int currentSlot = inRTH and supportedTimeframe and timeframeMilliseconds > 0 ? int(math.floor((time - rthStartTimestamp) / timeframeMilliseconds)) : -1
-
+int rthEndTimestamp = aShortenedDay ? aEarlyTs : timestamp(sessionTimezone, localYear, localMonth, localDay, rthCloseHour, rthCloseMinute)
 const int MAX_RTH_SLOTS = 500
-bool validSlot = currentSlot >= 0 and currentSlot < MAX_RTH_SLOTS
-
-var float[] slotVolumeHistory = array.new_float(MAX_RTH_SLOTS * baselineSessions, na)
-var float[] slotRangeHistory = array.new_float(MAX_RTH_SLOTS * baselineSessions, na)
-var float[] slotVolumeSums = array.new_float(MAX_RTH_SLOTS, 0.0)
-var float[] slotRangeSums = array.new_float(MAX_RTH_SLOTS, 0.0)
-var int[] slotSampleCounts = array.new_int(MAX_RTH_SLOTS, 0)
-var int[] slotWriteIndices = array.new_int(MAX_RTH_SLOTS, 0)
-var float[] pendingSessionVolumes = array.new_float(MAX_RTH_SLOTS, na)
-var float[] pendingSessionRanges = array.new_float(MAX_RTH_SLOTS, na)
-var int pendingLastSlot = -1
-var bool havePendingSession = false
-
-int rthOpenMinutes = rthOpenHour * 60 + rthOpenMinute
-int rthCloseMinutes = rthCloseHour * 60 + rthCloseMinute
-int rthDurationMinutes = rthCloseMinutes > rthOpenMinutes ? rthCloseMinutes - rthOpenMinutes : 24 * 60 - rthOpenMinutes + rthCloseMinutes
-int expectedRthSlots = supportedTimeframe and timeframeMinutes > 0 ? int(math.ceil(float(rthDurationMinutes) / timeframeMinutes)) : 0
-int expectedLastSlot = math.min(math.max(expectedRthSlots - 1, 0), MAX_RTH_SLOTS - 1)
-
-f_commit_pending_session() =>
-    bool completeEnough = pendingLastSlot >= math.max(expectedLastSlot - 1, 0)
-    bool commitSession = havePendingSession and (not excludeIncompleteSessions or completeEnough)
-    if commitSession
-        int upperSlot = math.min(pendingLastSlot, MAX_RTH_SLOTS - 1)
-        if upperSlot >= 0
-            for slot = 0 to upperSlot
-                float pendingVolume = array.get(pendingSessionVolumes, slot)
-                float pendingRange = array.get(pendingSessionRanges, slot)
-                if not na(pendingVolume) and not na(pendingRange)
-                    int writeIndex = array.get(slotWriteIndices, slot)
-                    int historyIndex = slot * baselineSessions + writeIndex
-                    int existingCount = array.get(slotSampleCounts, slot)
-                    float oldVolume = array.get(slotVolumeHistory, historyIndex)
-                    float oldRange = array.get(slotRangeHistory, historyIndex)
-                    if existingCount < baselineSessions
-                        array.set(slotVolumeHistory, historyIndex, pendingVolume)
-                        array.set(slotRangeHistory, historyIndex, pendingRange)
-                        array.set(slotVolumeSums, slot, array.get(slotVolumeSums, slot) + pendingVolume)
-                        array.set(slotRangeSums, slot, array.get(slotRangeSums, slot) + pendingRange)
-                        array.set(slotSampleCounts, slot, existingCount + 1)
-                    else
-                        array.set(slotVolumeHistory, historyIndex, pendingVolume)
-                        array.set(slotRangeHistory, historyIndex, pendingRange)
-                        array.set(slotVolumeSums, slot, array.get(slotVolumeSums, slot) - nz(oldVolume, 0.0) + pendingVolume)
-                        array.set(slotRangeSums, slot, array.get(slotRangeSums, slot) - nz(oldRange, 0.0) + pendingRange)
-                    array.set(slotWriteIndices, slot, (writeIndex + 1) % baselineSessions)
-    for slot = 0 to MAX_RTH_SLOTS - 1
-        array.set(pendingSessionVolumes, slot, na)
-        array.set(pendingSessionRanges, slot, na)
-    commitSession
-
-if newRTH
-    f_commit_pending_session()
-    pendingLastSlot := -1
-    havePendingSession := false
-
-int slotSamples = validSlot ? array.get(slotSampleCounts, currentSlot) : 0
-float slotVolumeAverage = validSlot and slotSamples > 0 ? array.get(slotVolumeSums, currentSlot) / slotSamples : na
-float slotRangeAverage = validSlot and slotSamples > 0 ? array.get(slotRangeSums, currentSlot) / slotSamples : na
-bool baselineReady = validSlot and slotSamples >= minimumBaselineSamples
-
+bool a7NominalRth = sessionTimezone == "America/New_York" and rthOpenHour == 9 and rthOpenMinute == 30 and rthCloseHour == 16 and rthCloseMinute == 0
+int a7SlotCapacity = a7NominalRth and supportedTimeframe and timeframeMinutes > 1 ? math.min(MAX_RTH_SLOTS, int(math.ceil(390.0 / timeframeMinutes))) : MAX_RTH_SLOTS
+int expectedRthSlots = supportedTimeframe and rthEndTimestamp > rthStartTimestamp and (rthEndTimestamp - rthStartTimestamp) % timeframeMilliseconds == 0 ? int((rthEndTimestamp - rthStartTimestamp) / timeframeMilliseconds) : 0
+bool alignedSession = expectedRthSlots > 0 and expectedRthSlots <= a7SlotCapacity
+bool validOhlc = not na(open) and not na(high) and not na(low) and not na(close) and high >= math.max(open, close) and low <= math.min(open, close)
+int currentSlot = inRTH and alignedSession and time >= rthStartTimestamp and time_close <= rthEndTimestamp and time_close - time == timeframeMilliseconds and (time - rthStartTimestamp) % timeframeMilliseconds == 0 ? int((time - rthStartTimestamp) / timeframeMilliseconds) : -1
+bool validSlot = currentSlot >= 0 and currentSlot < expectedRthSlots and validOhlc
+var bool sessionPriceValid = false
+var bool sessionVolumeValid = false
 var float rthOpen = na
 var float rthHigh = na
 var float rthLow = na
-var float sessionCumulativeVolume = 0.0
-var float expectedCumulativeVolume = 0.0
-
+var float sessionCumulativeVolume = na
 if newRTH
-    rthOpen := open
-    rthHigh := high
-    rthLow := low
-    sessionCumulativeVolume := nz(volume, 0.0)
-    expectedCumulativeVolume := nz(slotVolumeAverage, 0.0)
+    sessionPriceValid := validSlot and currentSlot == 0
+    sessionVolumeValid := sessionPriceValid and not na(volume) and volume >= 0.0
+    rthOpen := sessionPriceValid ? open : na
+    rthHigh := sessionPriceValid ? high : na
+    rthLow := sessionPriceValid ? low : na
+    sessionCumulativeVolume := sessionVolumeValid ? volume : na
 else if inRTH
-    rthHigh := na(rthHigh) ? high : math.max(rthHigh, high)
-    rthLow := na(rthLow) ? low : math.min(rthLow, low)
-    sessionCumulativeVolume += nz(volume, 0.0)
-    expectedCumulativeVolume += nz(slotVolumeAverage, 0.0)
-
-float developingRange = inRTH and not na(rthHigh) and not na(rthLow) ? rthHigh - rthLow : na
-float barRvol = inRTH and baselineReady ? f_safe_ratio(nz(volume, 0.0), slotVolumeAverage) : na
-float cumulativeRvol = inRTH and baselineReady and expectedCumulativeVolume > 0.0 ? sessionCumulativeVolume / expectedCumulativeVolume : na
-float developingRangeRatio = inRTH and baselineReady ? f_safe_ratio(developingRange, slotRangeAverage) : na
-
-if barstate.isconfirmed and inRTH and validSlot
-    array.set(pendingSessionVolumes, currentSlot, nz(volume, 0.0))
-    array.set(pendingSessionRanges, currentSlot, nz(developingRange, 0.0))
-    pendingLastSlot := math.max(pendingLastSlot, currentSlot)
-    havePendingSession := true
-
+    sessionPriceValid := sessionPriceValid[1] and validSlot and inRTH[1] and time == time_close[1]
+    sessionVolumeValid := sessionVolumeValid[1] and sessionPriceValid and not na(volume) and volume >= 0.0
+    rthHigh := sessionPriceValid ? math.max(rthHigh[1], high) : na
+    rthLow := sessionPriceValid ? math.min(rthLow[1], low) : na
+    sessionCumulativeVolume := sessionVolumeValid ? sessionCumulativeVolume[1] + volume : na
+float developingRange = inRTH and sessionPriceValid ? rthHigh - rthLow : na
+var float[] slotVolumeHistory = array.new_float(a7SlotCapacity * baselineSessions, na)
+var float[] slotCumHistory = array.new_float(a7SlotCapacity * baselineSessions, na)
+var float[] slotRangeHistory = array.new_float(a7SlotCapacity * baselineSessions, na)
+var float[] slotVolumeSums = array.new_float(a7SlotCapacity, 0.0)
+var float[] slotCumSums = array.new_float(a7SlotCapacity, 0.0)
+var float[] slotRangeSums = array.new_float(a7SlotCapacity, 0.0)
+var int[] slotSampleCounts = array.new_int(a7SlotCapacity, 0)
+var int[] slotWriteIndices = array.new_int(a7SlotCapacity, 0)
+var int[] slotLastCommittedDay = array.new_int(a7SlotCapacity, -1)
+var float[] pendingSessionVolumes = array.new_float(a7SlotCapacity, na)
+var float[] pendingSessionCums = array.new_float(a7SlotCapacity, na)
+var float[] pendingSessionRanges = array.new_float(a7SlotCapacity, na)
+var int pendingLastSlot = -1
+var int pendingDay = -1
+var int aPendingSlots = 0
+var bool aPendingShort = false
+f_commit_pending_session(int lastSlot, int dayKey, bool allowCommit) =>
+    if allowCommit and lastSlot >= 0
+        for slot = 0 to lastSlot
+            float pendingVolume = array.get(pendingSessionVolumes, slot)
+            float pendingCum = array.get(pendingSessionCums, slot)
+            float pendingRange = array.get(pendingSessionRanges, slot)
+            if not na(pendingVolume) and not na(pendingCum) and not na(pendingRange) and array.get(slotLastCommittedDay, slot) != dayKey
+                int writeIndex = array.get(slotWriteIndices, slot)
+                int historyIndex = slot * baselineSessions + writeIndex
+                float oldVolume = nz(array.get(slotVolumeHistory, historyIndex), 0.0)
+                float oldCum = nz(array.get(slotCumHistory, historyIndex), 0.0)
+                float oldRange = nz(array.get(slotRangeHistory, historyIndex), 0.0)
+                array.set(slotVolumeHistory, historyIndex, pendingVolume)
+                array.set(slotCumHistory, historyIndex, pendingCum)
+                array.set(slotRangeHistory, historyIndex, pendingRange)
+                array.set(slotVolumeSums, slot, array.get(slotVolumeSums, slot) - oldVolume + pendingVolume)
+                array.set(slotCumSums, slot, array.get(slotCumSums, slot) - oldCum + pendingCum)
+                array.set(slotRangeSums, slot, array.get(slotRangeSums, slot) - oldRange + pendingRange)
+                array.set(slotSampleCounts, slot, math.min(array.get(slotSampleCounts, slot) + 1, baselineSessions))
+                array.set(slotWriteIndices, slot, (writeIndex + 1) % baselineSessions)
+                array.set(slotLastCommittedDay, slot, dayKey)
+    true
+if newRTH
+    bool fullPrevious = aPendingSlots > 0 and pendingLastSlot == aPendingSlots - 1
+    f_commit_pending_session(pendingLastSlot, pendingDay, not aPendingShort and (fullPrevious or not excludeIncompleteSessions))
+    array.fill(pendingSessionVolumes, na)
+    array.fill(pendingSessionCums, na)
+    array.fill(pendingSessionRanges, na)
+    pendingLastSlot := -1
+    pendingDay := rthDateKey
+    aPendingSlots := expectedRthSlots
+    aPendingShort := aShortenedDay
+int slotSamples = validSlot ? array.get(slotSampleCounts, currentSlot) : 0
+bool baselineReady = validSlot and slotSamples >= minimumBaselineSamples
+float slotVolumeAverage = baselineReady ? array.get(slotVolumeSums, currentSlot) / slotSamples : na
+float slotCumAverage = baselineReady ? array.get(slotCumSums, currentSlot) / slotSamples : na
+float slotRangeAverage = baselineReady ? array.get(slotRangeSums, currentSlot) / slotSamples : na
+float barRvol = sessionVolumeValid and inRTH ? f_safe_ratio(volume, slotVolumeAverage) : na
+float cumulativeRvol = sessionVolumeValid and inRTH ? f_safe_ratio(sessionCumulativeVolume, slotCumAverage) : na
+float developingRangeRatio = sessionPriceValid and inRTH ? f_safe_ratio(developingRange, slotRangeAverage) : na
+if barstate.isconfirmed and inRTH and validSlot and sessionVolumeValid
+    array.set(pendingSessionVolumes, currentSlot, volume)
+    array.set(pendingSessionCums, currentSlot, sessionCumulativeVolume)
+    array.set(pendingSessionRanges, currentSlot, developingRange)
+    pendingLastSlot := currentSlot
 var float vwapCumulativeVolume = 0.0
-var float vwapCumulativePV = 0.0
-var float vwapCumulativeP2V = 0.0
-
+var float rthVwap = na
+var float vwapM2 = 0.0
+var bool vwapAnchorValid = false
 if newRTH
     vwapCumulativeVolume := 0.0
-    vwapCumulativePV := 0.0
-    vwapCumulativeP2V := 0.0
-
+    rthVwap := na
+    vwapM2 := 0.0
 if inRTH
-    float vwapBarVolume = nz(volume, 0.0)
-    vwapCumulativeVolume += vwapBarVolume
-    vwapCumulativePV += vwapSource * vwapBarVolume
-    vwapCumulativeP2V += vwapSource * vwapSource * vwapBarVolume
-
-float rthVwap = vwapCumulativeVolume > 0.0 ? vwapCumulativePV / vwapCumulativeVolume : na
-float vwapVariance = vwapCumulativeVolume > 0.0 and not na(rthVwap) ? math.max(vwapCumulativeP2V / vwapCumulativeVolume - rthVwap * rthVwap, 0.0) : na
+    vwapAnchorValid := sessionVolumeValid and not na(vwapSource) and (newRTH or vwapAnchorValid[1])
+    if vwapAnchorValid
+        float priorWeight = newRTH ? 0.0 : nz(vwapCumulativeVolume[1], 0.0)
+        float priorMean = newRTH ? na : rthVwap[1]
+        float priorM2 = newRTH ? 0.0 : nz(vwapM2[1], 0.0)
+        vwapCumulativeVolume := priorWeight + volume
+        if volume > 0.0
+            float delta = na(priorMean) ? 0.0 : vwapSource - priorMean
+            rthVwap := na(priorMean) ? vwapSource : priorMean + volume / vwapCumulativeVolume * delta
+            vwapM2 := priorM2 + volume * delta * (vwapSource - rthVwap)
+        else
+            rthVwap := priorMean
+            vwapM2 := priorM2
+    else
+        rthVwap := na
+        vwapCumulativeVolume := 0.0
+        vwapM2 := 0.0
+float vwapVariance = inRTH and vwapAnchorValid and vwapCumulativeVolume > 0.0 ? math.max(vwapM2 / vwapCumulativeVolume, 0.0) : na
 float vwapDeviation = math.sqrt(vwapVariance)
 float vwapZ = inRTH and not na(vwapDeviation) and vwapDeviation > syminfo.mintick ? (close - rthVwap) / vwapDeviation : na
 
@@ -359,17 +382,21 @@ string emaState = na(emaFast) or na(emaMid) or na(emaSlow) ? "Warming Up" :
 float totalPath = ta.sma(math.abs(ta.change(close)), efficiencyLength) * efficiencyLength
 float directionalEfficiency = not na(totalPath) and totalPath > 0.0 ? math.abs(close - close[efficiencyLength]) / totalPath : na
 
-float logReturn = close > 0.0 and close[1] > 0.0 ? math.log(close / close[1]) : 0.0
+float logReturn = close > 0.0 and close[1] > 0.0 ? math.log(close / close[1]) : na
 float realizedVariance = ta.sma(logReturn * logReturn, realizedVolLength) * realizedVolLength
-float realizedVolatility = math.sqrt(math.max(nz(realizedVariance, 0.0), 0.0))
+float returnCoverage = math.sum(not na(logReturn) ? 1.0 : 0.0, realizedVolLength)
+float realizedVolatility = returnCoverage == realizedVolLength and not na(realizedVariance) ? math.sqrt(math.max(realizedVariance, 0.0)) : na
 float realizedVolBaseline = ta.ema(realizedVolatility, realizedVolBaselineLength)
-float realizedVolRatio = f_safe_ratio(realizedVolatility, realizedVolBaseline)
+float realizedVolRatio = f_safe_ratio(realizedVolatility, realizedVolBaseline[1])
 float realizedVolZ = f_zscore(realizedVolatility, realizedVolZLength)
 
 float vwapSlopeAtrValue = inRTH and validSlot and currentSlot >= vwapSlopeLookback and not na(atr) and atr > 0.0 ? ((rthVwap - rthVwap[vwapSlopeLookback]) / math.max(float(vwapSlopeLookback), 1.0)) / atr : na
 bool rawVwapCross = ta.cross(close, rthVwap)
-float vwapCrossSeries = inRTH and rawVwapCross ? 1.0 : 0.0
-float vwapCrossCount = ta.sma(vwapCrossSeries, vwapCrossLookback) * vwapCrossLookback
+float vwapCrossSeries = inRTH and inRTH[1] and not newRTH and rawVwapCross ? 1.0 : 0.0
+var float a7CrossPrefix = na
+bool a7CrossValid = inRTH and sessionPriceValid and currentSlot >= 0
+a7CrossPrefix := a7CrossValid ? (newRTH ? vwapCrossSeries : a7CrossPrefix[1] + vwapCrossSeries) : na
+float vwapCrossCount = a7CrossValid ? (currentSlot < vwapCrossLookback ? a7CrossPrefix : a7CrossPrefix - a7CrossPrefix[vwapCrossLookback]) : na
 
 bool vwapRotating = inRTH and not na(vwapZ) and math.abs(vwapZ) <= vwapRotationZ and vwapCrossCount >= rotationCrossTarget
 string vwapState = not inRTH or na(rthVwap) ? "Inactive" :
@@ -385,18 +412,29 @@ bool chartIsRtyFuture = syminfo.root == "RTY" or syminfo.root == "M2K"
 string primaryAutoPeer = chartIsNasdaqFuture ? "CME_MINI:ES1!" : chartIsSpFuture ? "CME_MINI:NQ1!" : chartIsDowFuture ? "CME_MINI:ES1!" : chartIsRtyFuture ? "CME_MINI:ES1!" : customRelativeSymbol
 string secondaryAutoPeer = chartIsNasdaqFuture or chartIsSpFuture ? "CBOT_MINI:YM1!" : "CME_MINI:NQ1!"
 string tertiaryAutoPeer = chartIsRtyFuture ? "CBOT_MINI:YM1!" : "CME_MINI:RTY1!"
+bool chartIsIndexEtf = syminfo.ticker == "QQQ" or syminfo.ticker == "SPY" or syminfo.ticker == "DIA" or syminfo.ticker == "IWM"
+if chartIsIndexEtf
+    primaryAutoPeer := syminfo.ticker == "SPY" ? "NASDAQ:QQQ" : "AMEX:SPY"
+    secondaryAutoPeer := syminfo.ticker == "DIA" ? "NASDAQ:QQQ" : "AMEX:DIA"
+    tertiaryAutoPeer := syminfo.ticker == "IWM" ? "NASDAQ:QQQ" : "AMEX:IWM"
 string primaryPeer = relativeAnchorMode == "Automatic" ? primaryAutoPeer : customRelativeSymbol
 
-float primaryClose = request.security(primaryPeer, timeframe.period, close, gaps = barmerge.gaps_off, lookahead = barmerge.lookahead_off, ignore_invalid_symbol = true)
-float secondaryClose = request.security(secondaryAutoPeer, timeframe.period, close, gaps = barmerge.gaps_off, lookahead = barmerge.lookahead_off, ignore_invalid_symbol = true)
-float tertiaryClose = request.security(tertiaryAutoPeer, timeframe.period, close, gaps = barmerge.gaps_off, lookahead = barmerge.lookahead_off, ignore_invalid_symbol = true)
+f_request_peer(string symbol, bool enabled) =>
+    if enabled
+        request.security(symbol, timeframe.period, [close, time], gaps = barmerge.gaps_on, lookahead = barmerge.lookahead_off, ignore_invalid_symbol = true)
+    else
+        [float(na), int(na)]
 
-[primaryZ, primaryCorrelation, rollingBeta, primaryHorizonReturn] = f_peer_metrics(primaryClose)
-[secondaryZRaw, secondaryCorrelation, _, secondaryHorizonReturn] = f_peer_metrics(secondaryClose)
-[tertiaryZRaw, tertiaryCorrelation, _, tertiaryHorizonReturn] = f_peer_metrics(tertiaryClose)
-float secondaryZ = useSecondaryPeers ? secondaryZRaw : na
-float tertiaryZ = useSecondaryPeers ? tertiaryZRaw : na
+bool primaryEnabled = enableRelativeStrength and ticker.standard(primaryPeer) != ticker.standard(syminfo.tickerid)
+bool secondaryEnabled = enableRelativeStrength and useSecondaryPeers and ticker.standard(secondaryAutoPeer) != ticker.standard(syminfo.tickerid) and ticker.standard(secondaryAutoPeer) != ticker.standard(primaryPeer)
+bool tertiaryEnabled = enableRelativeStrength and useSecondaryPeers and ticker.standard(tertiaryAutoPeer) != ticker.standard(syminfo.tickerid) and ticker.standard(tertiaryAutoPeer) != ticker.standard(primaryPeer) and ticker.standard(tertiaryAutoPeer) != ticker.standard(secondaryAutoPeer)
+[primaryClose, primaryTime] = f_request_peer(primaryPeer, primaryEnabled)
+[secondaryClose, secondaryTime] = f_request_peer(secondaryAutoPeer, secondaryEnabled)
+[tertiaryClose, tertiaryTime] = f_request_peer(tertiaryAutoPeer, tertiaryEnabled)
 float chartHorizonReturn = close > 0.0 and close[relativeHorizon] > 0.0 ? math.log(close / close[relativeHorizon]) : na
+[primaryZ, primaryCorrelation, rollingBeta, primaryHorizonReturn, aPrimaryPairs, aPrimaryResiduals] = f_peer_metrics(primaryClose, primaryTime, logReturn, chartHorizonReturn)
+[secondaryZ, secondaryCorrelation, _, secondaryHorizonReturn, aSecondaryPairs, aSecondaryResiduals] = f_peer_metrics(secondaryClose, secondaryTime, logReturn, chartHorizonReturn)
+[tertiaryZ, tertiaryCorrelation, _, tertiaryHorizonReturn, aTertiaryPairs, aTertiaryResiduals] = f_peer_metrics(tertiaryClose, tertiaryTime, logReturn, chartHorizonReturn)
 
 float intermarketNumerator = 0.0
 float intermarketDenominator = 0.0
@@ -404,25 +442,28 @@ float correlationNumerator = 0.0
 float correlationDenominator = 0.0
 if not na(primaryZ)
     float quality = f_clamp(math.abs(nz(primaryCorrelation)), 0.0, 1.0)
-    intermarketNumerator += primaryZ * math.max(quality, 0.25)
-    intermarketDenominator += math.max(quality, 0.25)
+    intermarketNumerator += primaryZ * quality
+    intermarketDenominator += quality
     correlationNumerator += math.abs(nz(primaryCorrelation))
     correlationDenominator += 1.0
 if not na(secondaryZ)
     float quality = f_clamp(math.abs(nz(secondaryCorrelation)), 0.0, 1.0)
-    intermarketNumerator += secondaryZ * math.max(quality, 0.25)
-    intermarketDenominator += math.max(quality, 0.25)
+    intermarketNumerator += secondaryZ * quality
+    intermarketDenominator += quality
     correlationNumerator += math.abs(nz(secondaryCorrelation))
     correlationDenominator += 1.0
 if not na(tertiaryZ)
     float quality = f_clamp(math.abs(nz(tertiaryCorrelation)), 0.0, 1.0)
-    intermarketNumerator += tertiaryZ * math.max(quality, 0.25)
-    intermarketDenominator += math.max(quality, 0.25)
+    intermarketNumerator += tertiaryZ * quality
+    intermarketDenominator += quality
     correlationNumerator += math.abs(nz(tertiaryCorrelation))
     correlationDenominator += 1.0
 float relativeZ = intermarketDenominator > 0.0 ? intermarketNumerator / intermarketDenominator : na
 float averagePeerCorrelation = correlationDenominator > 0.0 ? correlationNumerator / correlationDenominator : na
-bool relativeReady = enableRelativeStrength and not na(relativeZ)
+bool relativeReady = enableRelativeStrength and inRTH and not na(relativeZ)
+bool aPeerAvailable = (primaryEnabled and not na(primaryClose)) or (secondaryEnabled and not na(secondaryClose)) or (tertiaryEnabled and not na(tertiaryClose))
+bool aPeerAligned = (primaryEnabled and not na(primaryClose) and primaryTime == time) or (secondaryEnabled and not na(secondaryClose) and secondaryTime == time) or (tertiaryEnabled and not na(tertiaryClose) and tertiaryTime == time)
+bool aPeerWarm = (primaryEnabled and not na(primaryClose) and primaryTime == time and aPrimaryPairs == betaLength and aPrimaryResiduals == relativeZLength) or (secondaryEnabled and not na(secondaryClose) and secondaryTime == time and aSecondaryPairs == betaLength and aSecondaryResiduals == relativeZLength) or (tertiaryEnabled and not na(tertiaryClose) and tertiaryTime == time and aTertiaryPairs == betaLength and aTertiaryResiduals == relativeZLength)
 
 int positiveMarkets = (not na(chartHorizonReturn) and chartHorizonReturn > 0.0 ? 1 : 0) + (not na(primaryHorizonReturn) and primaryHorizonReturn > 0.0 ? 1 : 0) + (useSecondaryPeers and not na(secondaryHorizonReturn) and secondaryHorizonReturn > 0.0 ? 1 : 0) + (useSecondaryPeers and not na(tertiaryHorizonReturn) and tertiaryHorizonReturn > 0.0 ? 1 : 0)
 int negativeMarkets = (not na(chartHorizonReturn) and chartHorizonReturn < 0.0 ? 1 : 0) + (not na(primaryHorizonReturn) and primaryHorizonReturn < 0.0 ? 1 : 0) + (useSecondaryPeers and not na(secondaryHorizonReturn) and secondaryHorizonReturn < 0.0 ? 1 : 0) + (useSecondaryPeers and not na(tertiaryHorizonReturn) and tertiaryHorizonReturn < 0.0 ? 1 : 0)
@@ -430,33 +471,33 @@ int availableMarkets = (not na(chartHorizonReturn) ? 1 : 0) + (not na(primaryHor
 bool broadRiskOn = availableMarkets >= 3 and positiveMarkets >= math.ceil(availableMarkets * 0.75)
 bool broadRiskOff = availableMarkets >= 3 and negativeMarkets >= math.ceil(availableMarkets * 0.75)
 bool meaningfulDivergence = relativeReady and math.abs(relativeZ) >= relativeDislocationZ and nz(averagePeerCorrelation) >= 0.45
-string relativeState = not enableRelativeStrength ? "Disabled" : not relativeReady ? "Warming Up" : broadRiskOn ? "Broad Risk-On" : broadRiskOff ? "Broad Risk-Off" : meaningfulDivergence and relativeZ > 0.0 ? "Leading / Diverging" : meaningfulDivergence ? "Lagging / Diverging" : relativeZ >= relativeDislocationZ ? "Leading" : relativeZ <= -relativeDislocationZ ? "Lagging" : "In Line"
+string relativeState = not enableRelativeStrength ? "Disabled" : not inRTH ? "Outside RTH" : not relativeReady ? (not aPeerAvailable ? "No peer data" : not aPeerAligned ? "Misaligned" : not aPeerWarm ? "Warming Up" : "Filtered") : broadRiskOn ? "Broad Risk-On" : broadRiskOff ? "Broad Risk-Off" : meaningfulDivergence and relativeZ > 0.0 ? "Leading / Diverging" : meaningfulDivergence ? "Lagging / Diverging" : relativeZ >= relativeDislocationZ ? "Leading" : relativeZ <= -relativeDislocationZ ? "Lagging" : "In Line"
 
-float emaDirection = emaBullStack ? 1.0 : emaBearStack ? -1.0 : close >= emaMid ? 0.25 : -0.25
+float emaDirection = na(emaMid) ? 0.0 : emaBullStack ? 1.0 : emaBearStack ? -1.0 : close >= emaMid ? 0.25 : -0.25
 float vwapDirection = inRTH and not na(rthVwap) ?
      (close >= rthVwap ? 0.60 : -0.60) + (nz(vwapSlopeAtrValue) > 0.02 ? 0.40 : nz(vwapSlopeAtrValue) < -0.02 ? -0.40 : 0.0) : 0.0
 float diDirection = plusDI > minusDI ? 0.70 : plusDI < minusDI ? -0.70 : 0.0
 float efficiencyDirection = not na(directionalEfficiency) ?
      directionalEfficiency * (close >= close[efficiencyLength] ? 0.70 : -0.70) : 0.0
 float relativeDirection = includeRelativeInRegime and relativeReady ? f_clamp(relativeZ / 2.5, -0.45, 0.45) : 0.0
-float openDirection = inRTH and not na(rthOpen) ? (close >= rthOpen ? 0.35 : -0.35) : 0.0
+float openDirection = inRTH and sessionPriceValid and not na(rthOpen) ? (close >= rthOpen ? 0.35 : -0.35) : 0.0
 float directionRaw = emaDirection + vwapDirection + diDirection + efficiencyDirection + relativeDirection + openDirection
-float directionMaximum = 4.20
-float directionScore = f_clamp(directionRaw / directionMaximum, -1.0, 1.0)
+float directionMaximum = (not na(emaMid) ? 1.0 : 0.0) + (inRTH and not na(rthVwap) ? 1.0 : 0.0) + (not na(plusDI) and not na(minusDI) ? 0.70 : 0.0) + (not na(directionalEfficiency) ? 0.70 : 0.0) + (includeRelativeInRegime and relativeReady ? 0.45 : 0.0) + (inRTH and sessionPriceValid and not na(rthOpen) ? 0.35 : 0.0)
+float directionScore = directionMaximum > 0.0 ? f_clamp(directionRaw / directionMaximum, -1.0, 1.0) : na
 
 float adxScore = f_clamp((adx - weakAdx) / math.max(strongAdx - weakAdx, 0.1), 0.0, 1.0)
 float efficiencyScore = f_clamp((nz(directionalEfficiency) - weakEfficiency) / math.max(strongEfficiency - weakEfficiency, 0.01), 0.0, 1.0)
 float emaSeparationScore = f_clamp(nz(emaSpreadAtrValue) / math.max(emaExpansionAtr, 0.01), 0.0, 1.0)
 float vwapSlopeScore = f_clamp(math.abs(nz(vwapSlopeAtrValue)) / math.max(strongVwapSlopeAtr, 0.01), 0.0, 1.0)
-float trendQualityScore = adxScore * 0.35 + efficiencyScore * 0.30 + emaSeparationScore * 0.20 + vwapSlopeScore * 0.15
+float trendQualityScore = not na(adx) and not na(directionalEfficiency) and not na(emaSpreadAtrValue) ? (adxScore * 0.35 + efficiencyScore * 0.30 + emaSeparationScore * 0.20 + (not na(vwapSlopeAtrValue) ? vwapSlopeScore * 0.15 : 0.0)) / (not na(vwapSlopeAtrValue) ? 1.0 : 0.85) : na
 
 float volatilityExpansionScore = f_clamp((nz(realizedVolRatio) - 1.0) / math.max(volatilityExpansionRatio - 1.0, 0.01), 0.0, 1.0)
 float rangeExpansionScore = f_clamp((nz(developingRangeRatio) - 1.0) / math.max(rangeExpansionRatio - 1.0, 0.01), 0.0, 1.0)
 float cumulativeParticipationScore = f_clamp((nz(cumulativeRvol) - 1.0) / math.max(elevatedCumulativeRvol - 1.0, 0.01), 0.0, 1.0)
 float barParticipationScore = f_clamp((nz(barRvol) - 1.0) / math.max(elevatedRvolThreshold - 1.0, 0.01), 0.0, 1.0)
 
-float expansionNumerator = volatilityExpansionScore * 0.35
-float expansionDenominator = 0.35
+float expansionNumerator = not na(realizedVolRatio) ? volatilityExpansionScore * 0.35 : 0.0
+float expansionDenominator = not na(realizedVolRatio) ? 0.35 : 0.0
 if not na(developingRangeRatio)
     expansionNumerator += rangeExpansionScore * 0.30
     expansionDenominator += 0.30
@@ -466,20 +507,20 @@ if not na(cumulativeRvol)
 if not na(barRvol)
     expansionNumerator += barParticipationScore * 0.15
     expansionDenominator += 0.15
-float expansionScore = expansionDenominator > 0.0 ? expansionNumerator / expansionDenominator : 0.0
+float expansionScore = expansionDenominator > 0.0 ? expansionNumerator / expansionDenominator : na
 
 float emaCompressionScore = 1.0 - f_clamp(nz(emaSpreadAtrValue) / math.max(emaCompressionAtr, 0.01), 0.0, 1.0)
 float adxCompressionScore = 1.0 - f_clamp(adx / math.max(weakAdx, 0.1), 0.0, 1.0)
 float volatilityCompressionScore = 1.0 - f_clamp((nz(realizedVolRatio) - 0.55) / math.max(1.0 - 0.55, 0.01), 0.0, 1.0)
 float rangeCompressionScore = not na(developingRangeRatio) ? 1.0 - f_clamp((developingRangeRatio - 0.45) / math.max(rangeCompressionRatio - 0.45, 0.01), 0.0, 1.0) : 0.0
 float efficiencyCompressionScore = 1.0 - f_clamp(nz(directionalEfficiency) / math.max(weakEfficiency, 0.01), 0.0, 1.0)
-float compressionScore = emaCompressionScore * 0.30 + adxCompressionScore * 0.20 + volatilityCompressionScore * 0.20 + rangeCompressionScore * 0.15 + efficiencyCompressionScore * 0.15
+float compressionScore = not na(trendQualityScore) and not na(realizedVolRatio) ? (emaCompressionScore * 0.30 + adxCompressionScore * 0.20 + volatilityCompressionScore * 0.20 + (not na(developingRangeRatio) ? rangeCompressionScore * 0.15 : 0.0) + efficiencyCompressionScore * 0.15) / (not na(developingRangeRatio) ? 1.0 : 0.85) : na
 
 float crossRotationScore = f_clamp(vwapCrossCount / math.max(rotationCrossTarget, 1), 0.0, 1.0)
 float vwapNearScore = 1.0 - f_clamp(math.abs(nz(vwapZ)) / 1.50, 0.0, 1.0)
 float lowEfficiencyScore = 1.0 - f_clamp(nz(directionalEfficiency) / math.max(strongEfficiency, 0.01), 0.0, 1.0)
 float lowDirectionScore = 1.0 - math.abs(directionScore)
-float balanceScore = crossRotationScore * 0.30 + vwapNearScore * 0.25 + lowEfficiencyScore * 0.25 + lowDirectionScore * 0.20
+float balanceScore = not na(vwapZ) and not na(vwapCrossCount) and not na(directionalEfficiency) and not na(directionScore) ? crossRotationScore * 0.30 + vwapNearScore * 0.25 + lowEfficiencyScore * 0.25 + lowDirectionScore * 0.20 : na
 
 bool directionalEnvironment = math.abs(directionScore) >= directionThreshold
 bool trendingEnvironment = trendQualityScore >= trendThreshold and directionalEnvironment
@@ -490,6 +531,8 @@ bool balancedEnvironment = balanceScore >= balanceThreshold
 int regimeCode = 0
 if not inRTH and not classifyOutsideRTH
     regimeCode := 9
+else if na(trendQualityScore) or na(realizedVolRatio) or na(directionScore)
+    regimeCode := 0
 else if compressingEnvironment and not expandingEnvironment
     regimeCode := 4
 else if expandingEnvironment and directionalEnvironment
@@ -503,23 +546,24 @@ else if expandingEnvironment
 else
     regimeCode := 0
 
-float maximumCompetingScore = math.max(trendQualityScore, math.max(expansionScore, math.max(compressionScore, balanceScore)))
+float maximumCompetingScore = math.max(nz(trendQualityScore), math.max(nz(expansionScore), math.max(nz(compressionScore), nz(balanceScore))))
 float regimeAgreement = switch regimeCode
     2  => (expansionScore + trendQualityScore + math.abs(directionScore)) / 3.0
     -2 => (expansionScore + trendQualityScore + math.abs(directionScore)) / 3.0
-    1  => (trendQualityScore + math.abs(directionScore) + (1.0 - balanceScore)) / 3.0
-    -1 => (trendQualityScore + math.abs(directionScore) + (1.0 - balanceScore)) / 3.0
+    1  => (trendQualityScore + math.abs(directionScore) + (1.0 - nz(balanceScore, 0.5))) / 3.0
+    -1 => (trendQualityScore + math.abs(directionScore) + (1.0 - nz(balanceScore, 0.5))) / 3.0
     3  => balanceScore
     4  => compressionScore
     5  => expansionScore
     9  => 0.0
     => f_clamp(1.20 - maximumCompetingScore, 0.35, 0.72)
-int regimeConfidence = int(math.round(f_clamp(regimeAgreement, 0.0, 1.0) * 100.0))
+float regimeCoverage = f_clamp(directionMaximum / (includeRelativeInRegime ? 4.20 : 3.75), 0.0, 1.0)
+int regimeConfidence = na(trendQualityScore) or na(realizedVolRatio) or na(directionScore) ? 0 : int(math.round(f_clamp(nz(regimeAgreement), 0.0, 1.0) * regimeCoverage * 100.0))
 string regimeText = f_regime_text(regimeCode)
 color regimeColor = f_regime_color(regimeCode)
 
 string participationState = not inRTH ? "Inactive" :
-     not baselineReady ? "Warming Up" :
+     not baselineReady or na(barRvol) or na(cumulativeRvol) ? "Warming Up / Missing" :
      nz(barRvol) >= extremeRvolThreshold ? "Extreme" :
      nz(barRvol) >= elevatedRvolThreshold or nz(cumulativeRvol) >= elevatedCumulativeRvol ? "Elevated" :
      nz(barRvol) <= quietRvolThreshold and nz(cumulativeRvol) <= quietRvolThreshold ? "Quiet" : "Normal"
@@ -530,7 +574,7 @@ string volatilityState = na(realizedVolRatio) ? "Warming Up" :
 
 string trendStrengthState = na(adx) ? "Warming Up" : adx >= strongAdx ? "Strong" : adx <= weakAdx ? "Weak" : "Moderate"
 string rangeState = not inRTH ? "Inactive" :
-     not baselineReady ? "Warming Up" :
+     not baselineReady or na(developingRangeRatio) ? "Warming Up / Missing" :
      nz(developingRangeRatio) >= rangeExpansionRatio ? "Expanded" :
      nz(developingRangeRatio) <= rangeCompressionRatio ? "Compressed" : "Normal"
 
@@ -562,12 +606,23 @@ plot(indicatorEnabled and showRangeRatio ? cappedRangeRatio : na, "Developing Ra
 hline(1.0, "Normal Baseline", color = color.new(neutralColor, 55), linestyle = hline.style_dotted, linewidth = 1)
 
 plot(directionScore, "Regime Direction Score", color = na, display = display.data_window)
+plot(slotSamples, "Same-time baseline samples", color = na, display = display.data_window)
+plot(regimeCoverage * 100.0, "Regime directional coverage", color = na, display = display.data_window)
 plot(trendQualityScore, "Trend Quality Score", color = na, display = display.data_window)
 plot(expansionScore, "Expansion Score", color = na, display = display.data_window)
 plot(compressionScore, "Compression Score", color = na, display = display.data_window)
 plot(balanceScore, "Balance Score", color = na, display = display.data_window)
 plot(relativeZ, "Intermarket Residual Z", color = na, display = display.data_window)
 plot(primaryZ, "Primary Peer Residual Z", color = na, display = display.data_window)
+plot(primaryEnabled ? aPrimaryPairs : na, "Primary preceding paired returns", color = na, display = display.data_window)
+plot(primaryEnabled ? aPrimaryResiduals : na, "Primary preceding residual samples", color = na, display = display.data_window)
+plot(secondaryEnabled ? aSecondaryPairs : na, "Secondary preceding paired returns", color = na, display = display.data_window)
+plot(secondaryEnabled ? aSecondaryResiduals : na, "Secondary preceding residual samples", color = na, display = display.data_window)
+plot(tertiaryEnabled ? aTertiaryPairs : na, "Tertiary preceding paired returns", color = na, display = display.data_window)
+plot(tertiaryEnabled ? aTertiaryResiduals : na, "Tertiary preceding residual samples", color = na, display = display.data_window)
+plot(primaryEnabled and not na(primaryClose) and primaryTime == time ? 1.0 : 0.0, "Primary peer aligned", color = na, display = display.data_window)
+plot(secondaryEnabled and not na(secondaryClose) and secondaryTime == time ? 1.0 : 0.0, "Secondary peer aligned", color = na, display = display.data_window)
+plot(tertiaryEnabled and not na(tertiaryClose) and tertiaryTime == time ? 1.0 : 0.0, "Tertiary peer aligned", color = na, display = display.data_window)
 plot(secondaryZ, "Secondary Peer Residual Z", color = na, display = display.data_window)
 plot(tertiaryZ, "Tertiary Peer Residual Z", color = na, display = display.data_window)
 plot(averagePeerCorrelation, "Average Peer Correlation", color = na, display = display.data_window)
@@ -579,7 +634,7 @@ plot(adx, "ADX", color = na, display = display.data_window)
 var table dashboard = table.new(
      position.top_right,
      2,
-     8,
+     a8Details ? 8 : 6,
      bgcolor = color.new(panelColor, 10),
      frame_color = color.new(borderColor, 35),
      frame_width = 1,
@@ -598,30 +653,34 @@ if barstate.islast
     color mutedText = dashboardVisible ? neutralColor : color.new(neutralColor, 100)
     int freshnessThresholdMs = math.max(int(timeframe.in_seconds() * 3000.0), 15 * 60 * 1000)
     bool dataStale = timenow > time_close and timenow - time_close > freshnessThresholdMs
-    string dataState = barstate.isrealtime ? "LIVE" : dataStale ? "STALE / CLOSED" : "CONFIRMED"
-    color dataColor = dataStale ? warningColor : barstate.isrealtime ? informationColor : neutralColor
-    string participationCompact = participationState + (not na(barRvol) ? " · " + f_ratio_text(barRvol) : "")
+    string dataState = not supportedTimeframe ? "CHECK TIMEFRAME" : not alignedSession ? "CHECK SESSION" : inRTH and not sessionPriceValid ? "PARTIAL RTH" : dataStale ? "STALE / CLOSED" : barstate.isrealtime and not barstate.isconfirmed ? "LIVE" : "CONFIRMED"
+    color dataColor = not supportedTimeframe or not alignedSession or (inRTH and not sessionPriceValid) or dataStale ? warningColor : barstate.isrealtime ? informationColor : neutralColor
+    string participationCompact = participationState + (not na(barRvol) ? " · " + f_ratio_text(barRvol) : inRTH and validSlot and not baselineReady ? " (" + str.tostring(slotSamples) + "/" + str.tostring(minimumBaselineSamples) + ")" : "")
     string trendCompact = emaState + " · " + trendStrengthState
     string locationCompact = not inRTH ? "Inactive" : vwapState + " · " + rangeState
-    string regimeCompact = regimeCode == 9 ? regimeText : regimeText + " · " + str.tostring(regimeConfidence)
+    string regimeCompact = not a8Details or regimeCode == 9 ? regimeText : regimeText + " · " + str.tostring(regimeConfidence)
+    table.set_bgcolor(dashboard, rowBackground)
+    table.set_frame_color(dashboard, dashboardVisible ? color.new(borderColor, 35) : invisible)
+    table.set_border_color(dashboard, dashboardVisible ? color.new(borderColor, 72) : invisible)
 
-    table.cell(dashboard, 0, 0, "Meridian -- Futures Context", bgcolor = dashboardVisible ? color.new(accentColor, 18) : color.new(accentColor, 100), text_color = visibleText, text_size = f_text_size(dashboardTextSize), text_halign = text.align_left)
+    table.cell(dashboard, 0, 0, "Futures Context", bgcolor = dashboardVisible ? color.new(accentColor, 18) : color.new(accentColor, 100), text_color = visibleText, text_size = f_text_size(dashboardTextSize), text_halign = text.align_left)
     table.cell(dashboard, 0, 1, "Regime", bgcolor = rowBackground, text_color = mutedText, text_size = f_text_size(dashboardTextSize), text_halign = text.align_left)
     table.cell(dashboard, 1, 1, regimeCompact, bgcolor = rowBackground, text_color = dashboardVisible ? regimeColor : color.new(regimeColor, 100), text_size = f_text_size(dashboardTextSize), text_halign = text.align_right)
-    table.cell(dashboard, 0, 2, "Participation", bgcolor = alternateBackground, text_color = mutedText, text_size = f_text_size(dashboardTextSize), text_halign = text.align_left)
-    table.cell(dashboard, 1, 2, participationCompact, bgcolor = alternateBackground, text_color = dashboardVisible ? participationColor : color.new(participationColor, 100), text_size = f_text_size(dashboardTextSize), text_halign = text.align_right)
-    table.cell(dashboard, 0, 3, "Trend", bgcolor = rowBackground, text_color = mutedText, text_size = f_text_size(dashboardTextSize), text_halign = text.align_left)
-    table.cell(dashboard, 1, 3, trendCompact, bgcolor = rowBackground, text_color = dashboardVisible ? (str.contains(emaState, "Bull") ? bullishColor : str.contains(emaState, "Bear") ? bearishColor : neutralColor) : invisible, text_size = f_text_size(dashboardTextSize), text_halign = text.align_right)
+    table.cell(dashboard, 0, 2, "Trend", bgcolor = rowBackground, text_color = mutedText, text_size = f_text_size(dashboardTextSize), text_halign = text.align_left)
+    table.cell(dashboard, 1, 2, trendCompact, bgcolor = rowBackground, text_color = dashboardVisible ? (str.contains(emaState, "Bull") ? bullishColor : str.contains(emaState, "Bear") ? bearishColor : neutralColor) : invisible, text_size = f_text_size(dashboardTextSize), text_halign = text.align_right)
+    table.cell(dashboard, 0, 3, "Participation", bgcolor = alternateBackground, text_color = mutedText, text_size = f_text_size(dashboardTextSize), text_halign = text.align_left)
+    table.cell(dashboard, 1, 3, participationCompact, bgcolor = alternateBackground, text_color = dashboardVisible ? participationColor : color.new(participationColor, 100), text_size = f_text_size(dashboardTextSize), text_halign = text.align_right)
     table.cell(dashboard, 0, 4, "Volatility", bgcolor = alternateBackground, text_color = mutedText, text_size = f_text_size(dashboardTextSize), text_halign = text.align_left)
     table.cell(dashboard, 1, 4, volatilityState, bgcolor = alternateBackground, text_color = dashboardVisible ? (volatilityState == "Expanding" ? warningColor : neutralColor) : invisible, text_size = f_text_size(dashboardTextSize), text_halign = text.align_right)
-    table.cell(dashboard, 0, 5, "Intermarket", bgcolor = rowBackground, text_color = mutedText, text_size = f_text_size(dashboardTextSize), text_halign = text.align_left)
-    table.cell(dashboard, 1, 5, relativeState, bgcolor = rowBackground, text_color = dashboardVisible ? (str.contains(relativeState, "Leading") or relativeState == "Broad Risk-On" ? bullishColor : str.contains(relativeState, "Lagging") or relativeState == "Broad Risk-Off" ? bearishColor : informationColor) : invisible, text_size = f_text_size(dashboardTextSize), text_halign = text.align_right)
-    table.cell(dashboard, 0, 6, "Location", bgcolor = alternateBackground, text_color = mutedText, text_size = f_text_size(dashboardTextSize), text_halign = text.align_left)
-    table.cell(dashboard, 1, 6, locationCompact, bgcolor = alternateBackground, text_color = dashboardVisible ? informationColor : invisible, text_size = f_text_size(dashboardTextSize), text_halign = text.align_right)
-    table.cell(dashboard, 0, 7, "Data", bgcolor = rowBackground, text_color = mutedText, text_size = f_text_size(dashboardTextSize), text_halign = text.align_left)
-    table.cell(dashboard, 1, 7, dataState, bgcolor = rowBackground, text_color = dashboardVisible ? dataColor : invisible, text_size = f_text_size(dashboardTextSize), text_halign = text.align_right)
+    table.cell(dashboard, 0, 5, "Data", bgcolor = rowBackground, text_color = mutedText, text_size = f_text_size(dashboardTextSize), text_halign = text.align_left)
+    table.cell(dashboard, 1, 5, dataState, bgcolor = rowBackground, text_color = dashboardVisible ? dataColor : invisible, text_size = f_text_size(dashboardTextSize), text_halign = text.align_right)
+    if a8Details
+        table.cell(dashboard, 0, 6, "Intermarket", bgcolor = rowBackground, text_color = mutedText, text_size = f_text_size(dashboardTextSize), text_halign = text.align_left)
+        table.cell(dashboard, 1, 6, relativeState, bgcolor = rowBackground, text_color = dashboardVisible ? (str.contains(relativeState, "Leading") or relativeState == "Broad Risk-On" ? bullishColor : str.contains(relativeState, "Lagging") or relativeState == "Broad Risk-Off" ? bearishColor : informationColor) : invisible, text_size = f_text_size(dashboardTextSize), text_halign = text.align_right)
+        table.cell(dashboard, 0, 7, "Location", bgcolor = alternateBackground, text_color = mutedText, text_size = f_text_size(dashboardTextSize), text_halign = text.align_left)
+        table.cell(dashboard, 1, 7, locationCompact, bgcolor = alternateBackground, text_color = dashboardVisible ? informationColor : invisible, text_size = f_text_size(dashboardTextSize), text_halign = text.align_right)
 
-bool regimeChanged = barstate.isconfirmed and inRTH and regimeCode != regimeCode[1]
+bool regimeChanged = barstate.isconfirmed and inRTH and not na(trendQualityScore) and not na(realizedVolRatio) and not na(trendQualityScore[1]) and not na(realizedVolRatio[1]) and regimeCode != regimeCode[1]
 bool rvolSpike = barstate.isconfirmed and inRTH and not na(barRvol) and barRvol >= alertRvolThreshold and nz(barRvol[1], 0.0) < alertRvolThreshold
 bool volatilityExpansionEvent = barstate.isconfirmed and not na(realizedVolRatio) and realizedVolRatio >= alertVolatilityRatio and nz(realizedVolRatio[1], 0.0) < alertVolatilityRatio
 bool relativeDislocationEvent = barstate.isconfirmed and relativeReady and math.abs(relativeZ) >= alertRelativeZ and math.abs(nz(relativeZ[1], 0.0)) < alertRelativeZ
@@ -631,7 +690,7 @@ string dynamicEvent = regimeChanged ? "regime_change" : rvolSpike ? "rvol_spike"
 if enableDynamicAlerts and str.length(dynamicEvent) > 0
     string jsonMessage = "{" +
          "\"source\":\"meridian_futures_context\"," +
-         "\"version\":\"0.2.0\"," +
+         "\"version\":\"0.3.0-preview\"," +
          "\"event\":\"" + dynamicEvent + "\"," +
          "\"symbol\":\"" + syminfo.tickerid + "\"," +
          "\"timeframe\":\"" + timeframe.period + "\"," +

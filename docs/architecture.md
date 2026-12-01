@@ -19,6 +19,8 @@ This separation keeps chart roles understandable and prevents one experimental e
 
 Public source paths are versionless. Version numbers belong in the source metadata and `manifest.json`, not in filenames. This avoids broken documentation links and makes updating a copied script predictable.
 
+Public Pine indicators remain in `src/futures/` and `src/options/`. Native TypeScript entries, platform-independent core, registration and tests are in `src/typescript/`. Experimental Setups Research is under `development/pine/`. The npm configuration and lockfile remain at the repository root. See [Vela integration](./vela.md).
+
 The deprecated multi-strategy Futures Setups v0.2 implementation is intentionally not shipped. Git history, tags or release archives are the correct place for superseded code; the primary source tree contains only supported public builds.
 
 ## Session engines
@@ -52,13 +54,7 @@ The Futures Setups files intentionally share one engine. The only build-level di
 
 ## External dependencies
 
-Only Options Context imports an external Pine library:
-
-```text
-TradingView/ta/12
-```
-
-It is TradingView's published technical-analysis library and is used for relative-volume calculations. The other scripts are self-contained apart from normal TradingView symbol requests.
+The current public Pine indicators are self-contained apart from platform market-data requests. Options Context no longer imports TradingView/ta/12.
 
 ## Alerts and data boundaries
 

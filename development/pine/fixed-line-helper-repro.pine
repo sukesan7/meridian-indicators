@@ -1,0 +1,24 @@
+//@version=6
+indicator("Meridian - Fixed Line Helper Test", overlay=true)
+bool show = input.bool(true, "Show lines")
+f_sync_fixed_line(line existing, bool enabled, int startX, int endX, float price, color lineColor) =>
+    line result = existing
+    if enabled and not na(price)
+        if na(result)
+            result := line.new(startX, price, endX, price, xloc=xloc.bar_index, extend=extend.none, color=lineColor, style=line.style_dashed, width=2)
+        else
+            line.set_xy1(result, startX, price)
+            line.set_xy2(result, endX, price)
+            line.set_color(result, lineColor)
+            line.set_style(result, line.style_dashed)
+            line.set_width(result, 2)
+    else if not na(result)
+        line.delete(result)
+        result := na
+    result
+var line a = na
+var line b = na
+float spacing = ta.atr(14) * 2
+if barstate.islast
+    a := f_sync_fixed_line(a, show, math.max(0, bar_index - 30), bar_index + 10, close + spacing, color.aqua)
+    b := f_sync_fixed_line(b, show, math.max(0, bar_index - 30), bar_index + 10, close - spacing, color.orange)

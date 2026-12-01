@@ -17,6 +17,16 @@ body:
         - Futures Setups Research
     validations:
       required: true
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Platform
+      options:
+        - TradingView (Pine)
+        - Vela Charts (Pine)
+        - Vela SDK (TypeScript)
+    validations:
+      required: true
   - type: input
     id: version
     attributes:

@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Meridian Indicators | Development playground</title></head>
+<body>
+  <header><div><h1>Meridian Indicators</h1><p>Vaelorn Labs · Vela development playground</p></div><span class="tag">Synthetic fixtures · Not live data</span></header>
+  <main>
+    <section class="controls" aria-label="Chart controls">
+      <label>Market <select id="market"><option value="index-futures">Index futures</option><option value="equity">US equity / options underlying</option></select></label>
+      <label>Interval <select id="minutes"><option value="1">1 minute</option><option value="5" selected>5 minutes</option><option value="15">15 minutes</option></select></label>
+      <label>Scenario <select id="scenario"><option value="normal">Normal sessions</option><option value="missing-bar">Missing intraday bar</option><option value="zero-volume">Zero volume</option><option value="early-close">Shortened prior session</option><option value="revised-last">Revised last bar</option></select></label>
+      <label>Visible history <select id="history"><option value="all">All bars</option><option value="open">First 15 minutes of final session</option><option value="ib">First 60 minutes of final session</option></select></label>
+      <label class="toggle"><input id="bands" type="checkbox" checked> VWAP bands</label>
+      <label class="toggle"><input id="prior" type="checkbox" checked> Prior day levels</label>
+      <label>VWAP anchor <select id="anchor"><option>RTH</option><option>Full Futures Session</option><option>Week</option></select></label>
+      <label>Previous day basis <select id="basis"><option>RTH</option><option>Full Futures Session</option></select></label>
+      <label>Fib anchor <select id="fib-anchor"><option>Initial Balance</option><option>Opening Range</option><option>Overnight</option><option>Previous Day</option><option>Previous Week</option></select></label>
+      <label class="toggle"><input id="fib" type="checkbox"> Fibonacci</label>
+      <label class="toggle"><input id="clusters" type="checkbox" checked> Confluence</label>
+      <button id="reset" type="button">Reset chart</button>
+    </section>
+    <p id="status" role="status" aria-live="polite">Starting…</p>
+    <div id="chart" aria-label="Synthetic financial chart"></div>
+    <section class="diagnostics"><div><h2>Fixture diagnostics</h2><pre id="audit"></pre></div><div><h2>Last calculation</h2><pre id="levels"></pre></div></section>
+  </main>
+  <footer>Charting powered by <a href="https://github.com/LuxAlgo/Vela">Vela by LuxAlgo</a>. Data is generated for development only.</footer>
+  <script type="module" src="/main.ts"></script>
+</body>
+</html>

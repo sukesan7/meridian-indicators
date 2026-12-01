@@ -1,6 +1,6 @@
 //@version=6
 // SPDX-License-Identifier: MPL-2.0
-// Meridian — Futures Levels · v0.2.0
+// Meridian — Futures Levels · v0.3.0-preview
 
 indicator(
      title = "Meridian - Futures Levels",
@@ -31,7 +31,7 @@ bool   indicatorEnabled = input.bool(true, "Enable indicator", group = G_GENERAL
 string sessionTimezone  = input.string("America/New_York", "Session time zone", group = G_GENERAL,
      tooltip = "Use an IANA time zone. America/New_York is recommended for CME index-futures session definitions.")
 int    rightExtension   = input.int(18, "Right-side line extension (bars)", minval = 2, maxval = 300, group = G_GENERAL)
-bool   showPriceInTags  = input.bool(true, "Show prices in horizontal labels", group = G_GENERAL)
+bool   showPriceInTags  = input.bool(false, "Show prices in horizontal labels", group = G_GENERAL)
 bool   showLiveLevelTags = input.bool(true, "Show horizontal line labels", group = G_GENERAL)
 string horizontalLabelMode = input.string("Compact", "Horizontal-label wording", options = ["Compact", "Descriptive"], group = G_GENERAL)
 bool   showPriceScaleValues = input.bool(false, "Show plotted values on price scale", group = G_GENERAL,
@@ -56,7 +56,7 @@ bool showOR             = input.bool(true, "Show Opening Range", group = G_OR)
 string openingRangeDuration = input.string("15 Minutes", "Opening Range duration", options = ["1 Minute", "5 Minutes", "15 Minutes", "30 Minutes"], group = G_OR)
 bool showORDeveloping   = input.bool(true, "Show while developing", group = G_OR)
 bool showORMid          = input.bool(true, "Show midpoint", group = G_OR)
-bool fillOR             = input.bool(true, "Fill range", group = G_OR)
+bool fillOR             = input.bool(false, "Fill range", group = G_OR)
 int  orLineWidth        = input.int(2, "Line width", minval = 1, maxval = 4, group = G_OR)
 
 bool showTimeMarkers     = input.bool(false, "Show vertical time markers", group = G_MARKERS)
@@ -66,7 +66,7 @@ string timeMarkerTextSize = input.string("Small", "Marker-label text size", opti
 float timeMarkerTopPaddingAtr = input.float(0.75, "Marker-label top padding (ATR)", minval = 0.0, maxval = 5.0, step = 0.05, group = G_MARKERS,
      tooltip = "Places marker text above the current New York calendar-day high. Increase if labels still overlap candles.")
 int  maxTimeMarkerEvents = input.int(48, "Maximum marker events", minval = 8, maxval = 160, group = G_MARKERS)
-color timeMarkerColor    = input.color(#8B5CF6, "Marker color", group = G_MARKERS)
+color timeMarkerColor    = input.color(#8B73C9, "Marker color", group = G_MARKERS)
 int  timeMarkerTransparency = input.int(82, "Marker transparency", minval = 65, maxval = 96, group = G_MARKERS)
 
 bool showIB             = input.bool(true, "Show Initial Balance", group = G_IB)
@@ -132,6 +132,7 @@ int   clusterMaximum    = input.int(5, "Maximum displayed clusters", minval = 1,
 int   clusterLeftBars   = input.int(18, "Zone width left (bars)", minval = 1, maxval = 300, group = G_CLUSTER)
 int   clusterRightBars  = input.int(24, "Zone width right (bars)", minval = 1, maxval = 300, group = G_CLUSTER)
 float clusterPaddingTicks = input.float(1.0, "Zone padding (ticks)", minval = 0.0, maxval = 20.0, step = 0.25, group = G_CLUSTER)
+int clusterMinimumFamilies = input.int(2, "Minimum reference families", minval = 1, maxval = 4, group = G_CLUSTER)
 bool  showClusterNames  = input.bool(false, "Show contributor names", group = G_CLUSTER)
 int   clusterFillOpacity = input.int(89, "Zone transparency", minval = 60, maxval = 100, group = G_CLUSTER)
 
@@ -148,23 +149,30 @@ bool  showStateLabels    = input.bool(false, "Show acceptance / rejection labels
 int   maximumStateLabels = input.int(60, "Maximum state labels", minval = 5, maxval = 180, group = G_STATE)
 int   stateCooldownBars  = input.int(3, "Per-level rejection cooldown (bars)", minval = 0, maxval = 100, group = G_STATE)
 
-color accentColor       = input.color(#8B5CF6, "Brand / header", group = G_THEME)
-color secondaryColor    = input.color(#C4B5FD, "Secondary", group = G_THEME)
-color vwapColor         = input.color(#2DD4BF, "VWAP", group = G_THEME)
-color dayReferenceColor = input.color(#38BDF8, "Previous day", group = G_THEME)
-color weekReferenceColor = input.color(#8B5CF6, "Previous week", group = G_THEME)
-color overnightColor    = input.color(#94A3B8, "Overnight", group = G_THEME)
-color supportColor      = input.color(#2DD4BF, "Support / bullish", group = G_THEME)
-color resistanceColor   = input.color(#F87171, "Resistance / bearish", group = G_THEME)
-color neutralColor      = input.color(#94A3B8, "Neutral", group = G_THEME)
-color pendingColor      = input.color(#A1A1AA, "Pending / developing", group = G_THEME)
-color warningColor      = input.color(#FBBF24, "Warning", group = G_THEME)
-color informationColor  = input.color(#38BDF8, "Information", group = G_THEME)
-color panelColor        = input.color(#090E17, "HUD background", group = G_THEME)
-color borderColor       = input.color(#334155, "HUD border", group = G_THEME)
-color textColor         = input.color(#F8FAFC, "HUD text", group = G_THEME)
+int stateContactExpiry = input.int(12, "Contact expiry (bars)", minval = 1, maxval = 100, group = G_STATE)
+const string G_RESEARCH = "12 — Research diagnostics"
+bool researchEnabled = input.bool(false, "Show counts in Data Window", group = G_RESEARCH)
+string researchReference = input.string("PDH", "Research reference", options = ["PDH", "PDL", "PWH", "PWL", "ORH", "ORL", "IBH", "IBL", "ONH", "ONL", "VWAP", "VWAP +1σ", "VWAP −1σ", "Fib Up 1", "Fib Down 1", "RTH Open", "Session Open"], group = G_RESEARCH)
+int researchLookback = input.int(500, "Lookback (chart bars)", minval = 20, maxval = 2000, group = G_RESEARCH)
+
+color accentColor       = input.color(#8B73C9, "Brand / header", group = G_THEME)
+color secondaryColor    = input.color(#C8BCE9, "Secondary", group = G_THEME)
+color vwapColor         = input.color(#B6A0E6, "VWAP", group = G_THEME)
+color dayReferenceColor = input.color(#A5A6C7, "Previous day", group = G_THEME)
+color weekReferenceColor = input.color(#8B73C9, "Previous week", group = G_THEME)
+color overnightColor    = input.color(#A3A6B4, "Overnight", group = G_THEME)
+color supportColor      = input.color(#B6A0E6, "Support / bullish", group = G_THEME)
+color resistanceColor   = input.color(#C77DAA, "Resistance / bearish", group = G_THEME)
+color neutralColor      = input.color(#A3A6B4, "Neutral", group = G_THEME)
+color pendingColor      = input.color(#9C9DAA, "Pending / developing", group = G_THEME)
+color warningColor      = input.color(#D8B477, "Warning", group = G_THEME)
+color informationColor  = input.color(#A5A6C7, "Information", group = G_THEME)
+color panelColor        = input.color(#111119, "HUD background", group = G_THEME)
+color borderColor       = input.color(#343240, "HUD border", group = G_THEME)
+color textColor         = input.color(#ECEAF2, "HUD text", group = G_THEME)
 
 bool   showHUD           = input.bool(true, "Show compact HUD", group = G_HUD)
+bool a8Details = input.bool(false, "Detailed dashboard", group = G_HUD)
 string hudTextSize       = input.string("Small", "HUD text size", options = ["Tiny", "Small", "Normal"], group = G_HUD)
 bool   enableDynamicAlerts = input.bool(false, "Enable dynamic JSON alert() calls", group = G_HUD,
      tooltip = "Create an alert using: Any alert() function call. State events are confirmed at bar close.")
@@ -184,13 +192,7 @@ f_label_size(string sizeName) =>
 f_session_active(string sessionString, string timezoneString) =>
     not na(time(timeframe.period, sessionString, timezoneString))
 
-f_window_active(int hourValue, int minuteValue, int durationMinutes, string timezoneString) =>
-    int startTimestamp = timestamp(timezoneString, year(time, timezoneString), month(time, timezoneString), dayofmonth(time, timezoneString), hourValue, minuteValue)
-    int endTimestamp = startTimestamp + durationMinutes * 60 * 1000
-    timeframe.isintraday and time < endTimestamp and time_close > startTimestamp
-
-f_bar_reaches_time(int hourValue, int minuteValue, string timezoneString) =>
-    int markerTimestamp = timestamp(timezoneString, year(time, timezoneString), month(time, timezoneString), dayofmonth(time, timezoneString), hourValue, minuteValue)
+f_bar_reaches_time(int markerTimestamp) =>
     timeframe.isintraday and time <= markerTimestamp and time_close >= markerTimestamp
 
 f_level_tag(string name, float price) =>
@@ -199,14 +201,53 @@ f_level_tag(string name, float price) =>
 f_horizontal_label_y(float price) =>
     price + horizontalLabelOffsetTicks * syminfo.mintick
 
+f_sync_fixed_line(line existing, bool enabled, int startX, int endX, float price, color lineColor, string styleName, int lineWidth) =>
+    line result = existing
+    if enabled and not na(price)
+        if na(result)
+            result := line.new(startX, price, endX, price,
+                 xloc = xloc.bar_index, extend = extend.none, color = lineColor,
+                 style = f_line_style(styleName), width = lineWidth)
+        else
+            line.set_xy1(result, startX, price)
+            line.set_xy2(result, endX, price)
+            line.set_color(result, lineColor)
+            line.set_style(result, f_line_style(styleName))
+            line.set_width(result, lineWidth)
+    else if not na(result)
+        line.delete(result)
+        result := na
+    result
+
+f_sync_fixed_tag(label existing, bool enabled, int x, float price, string tagText, color tagColor) =>
+    label result = existing
+    if enabled and not na(price)
+        float y = f_horizontal_label_y(price)
+        if na(result)
+            result := label.new(x, y, tagText, xloc = xloc.bar_index,
+                 style = label.style_none, color = color.new(tagColor, 100),
+                 textcolor = tagColor, textalign = text.align_right, size = f_label_size(horizontalLabelTextSize))
+        else
+            label.set_xy(result, x, y)
+            label.set_text(result, tagText)
+            label.set_color(result, color.new(tagColor, 100))
+            label.set_textcolor(result, tagColor)
+            label.set_textalign(result, text.align_right)
+            label.set_size(result, f_label_size(horizontalLabelTextSize))
+    else if not na(result)
+        label.delete(result)
+        result := na
+    result
+
 f_append_name(string existing, string newName, int contributorCount) =>
     contributorCount <= 6 ? (str.length(existing) == 0 ? newName : existing + " · " + newName) : existing
 
-f_push_level(float[] prices, string[] names, float[] weights, bool condition, float price, string name, float weight) =>
+f_push_level(float[] prices, string[] names, float[] weights, int[] families, bool condition, float price, string name, float weight, int family) =>
     if condition and not na(price)
         array.push(prices, price)
         array.push(names, name)
         array.push(weights, weight)
+        array.push(families, family)
 
 bool inFutures   = f_session_active(futuresSession, sessionTimezone)
 bool inOvernight = f_session_active(overnightSession, sessionTimezone)
@@ -216,10 +257,35 @@ int openingRangeMinutes = switch openingRangeDuration
     "5 Minutes" => 5
     "30 Minutes" => 30
     => 15
-bool inOR        = inRTH and f_window_active(rthOpenHour, rthOpenMinute, openingRangeMinutes, sessionTimezone)
-bool inIB        = inRTH and f_window_active(rthOpenHour, rthOpenMinute, initialBalanceMinutes, sessionTimezone)
+f_clock_minute(int ts) =>
+    hour(ts, sessionTimezone) * 60 + minute(ts, sessionTimezone)
 
-int localSessionDayKey = year(time, sessionTimezone) * 10000 + month(time, sessionTimezone) * 100 + dayofmonth(time, sessionTimezone)
+f_session_minute(string sessionText, int offset) =>
+    int h = int(str.tonumber(str.substring(sessionText, offset, offset + 2)))
+    int m = int(str.tonumber(str.substring(sessionText, offset + 2, offset + 4)))
+    h * 60 + m
+
+f_at_boundary(int ts, int boundaryMinute) =>
+    not na(ts) and f_clock_minute(ts) == boundaryMinute and second(ts, sessionTimezone) == 0
+
+int rthStartMinute = rthOpenHour * 60 + rthOpenMinute
+var int rthEndMinute = f_session_minute(rthSession, 5)
+var int futuresStartMinute = f_session_minute(futuresSession, 0)
+var int overnightStartMinute = f_session_minute(overnightSession, 0)
+var int overnightEndMinute = f_session_minute(overnightSession, 5)
+var bool rthConfigValid = rthStartMinute == f_session_minute(rthSession, 0) and rthEndMinute > rthStartMinute
+int localYear = year(time, sessionTimezone)
+int localMonth = month(time, sessionTimezone)
+int localDay = dayofmonth(time, sessionTimezone)
+int rthStartTs = timestamp(sessionTimezone, localYear, localMonth, localDay, rthOpenHour, rthOpenMinute)
+int orEndTs = rthStartTs + openingRangeMinutes * 60000
+int ibEndTs = rthStartTs + initialBalanceMinutes * 60000
+bool rangeChartValid = timeframe.isintraday and not na(time_close) and time_close > time
+bool validOHLC = not na(open) and not na(high) and not na(low) and not na(close) and high >= math.max(open, close) and low <= math.min(open, close)
+bool inOR = inRTH and rthConfigValid and rangeChartValid and rthStartMinute + openingRangeMinutes <= rthEndMinute and time >= rthStartTs and time_close <= orEndTs
+bool inIB = inRTH and rthConfigValid and rangeChartValid and rthStartMinute + initialBalanceMinutes <= rthEndMinute and time >= rthStartTs and time_close <= ibEndTs
+
+int localSessionDayKey = localYear * 10000 + localMonth * 100 + localDay
 int tradingDayKey = time_tradingday
 bool tradingDayChanged = not na(tradingDayKey) and (na(tradingDayKey[1]) or tradingDayKey != tradingDayKey[1])
 bool localSessionDayChanged = na(localSessionDayKey[1]) or localSessionDayKey != localSessionDayKey[1]
@@ -252,10 +318,8 @@ if newIB or (na(ibStartBar) and inIB)
 
 var float futuresOpen = na
 var float rthOpen = na
-if newFutures or (na(futuresOpen) and inFutures)
-    futuresOpen := open
-if newRTH or (na(rthOpen) and inRTH)
-    rthOpen := open
+futuresOpen := newFutures ? (rangeChartValid and validOHLC and f_at_boundary(time, futuresStartMinute) ? open : na) : futuresOpen[1]
+rthOpen := newRTH ? (rthConfigValid and rangeChartValid and validOHLC and time == rthStartTs ? open : na) : rthOpen[1]
 
 var float rthHigh = na
 var float rthLow = na
@@ -263,59 +327,104 @@ var float previousRthHigh = na
 var float previousRthLow = na
 var int activeRthDayKey = na
 var int previousRthDayKey = na
-
+var bool rthCoverage = false
+var int rthLastClose = na
+bool priorRthComplete = rthCoverage[1] and f_at_boundary(rthLastClose[1], rthEndMinute)
 if newRTH
-    if not na(rthHigh) and not na(rthLow) and not na(activeRthDayKey)
-        previousRthHigh := rthHigh
-        previousRthLow := rthLow
-        previousRthDayKey := activeRthDayKey
+    previousRthHigh := priorRthComplete ? rthHigh[1] : na
+    previousRthLow := priorRthComplete ? rthLow[1] : na
+    previousRthDayKey := priorRthComplete ? activeRthDayKey[1] : na
     activeRthDayKey := localSessionDayKey
-    rthHigh := high
-    rthLow := low
+    rthCoverage := rthConfigValid and rangeChartValid and validOHLC and time == rthStartTs and f_clock_minute(time_close) <= rthEndMinute and f_clock_minute(time_close) > rthStartMinute
+    rthHigh := rthCoverage ? high : na
+    rthLow := rthCoverage ? low : na
+    rthLastClose := time_close
 else if inRTH
-    activeRthDayKey := na(activeRthDayKey) ? localSessionDayKey : activeRthDayKey
-    rthHigh := na(rthHigh) ? high : math.max(rthHigh, high)
-    rthLow := na(rthLow) ? low : math.min(rthLow, low)
+    activeRthDayKey := activeRthDayKey[1]
+    rthCoverage := rthCoverage[1] and rangeChartValid and validOHLC and time == rthLastClose[1] and f_clock_minute(time_close) <= rthEndMinute and f_clock_minute(time_close) > rthStartMinute
+    rthHigh := rthCoverage ? math.max(rthHigh[1], high) : na
+    rthLow := rthCoverage ? math.min(rthLow[1], low) : na
+    rthLastClose := time_close
+else
+    rthCoverage := rthCoverage[1]
+    rthHigh := rthHigh[1]
+    rthLow := rthLow[1]
+    rthLastClose := rthLastClose[1]
+    activeRthDayKey := activeRthDayKey[1]
+if not newRTH
+    previousRthHigh := previousRthHigh[1]
+    previousRthLow := previousRthLow[1]
+    previousRthDayKey := previousRthDayKey[1]
 
-var float overnightHigh = na
-var float overnightLow = na
+var float onHighRaw = na
+var float onLowRaw = na
+var int onIdentity = na
+var int onLastClose = na
+var bool onCoverage = false
+int onCloseMinute = f_clock_minute(time_close)
+bool onCloseWithin = overnightStartMinute > overnightEndMinute ? onCloseMinute >= overnightStartMinute or onCloseMinute <= overnightEndMinute : onCloseMinute > overnightStartMinute and onCloseMinute <= overnightEndMinute
 if newOvernight
-    overnightHigh := high
-    overnightLow := low
+    onIdentity := tradingDayKey
+    onCoverage := rangeChartValid and validOHLC and onCloseWithin and f_at_boundary(time, overnightStartMinute)
+    onHighRaw := onCoverage ? high : na
+    onLowRaw := onCoverage ? low : na
+    onLastClose := time_close
 else if inOvernight
-    overnightHigh := na(overnightHigh) ? high : math.max(overnightHigh, high)
-    overnightLow := na(overnightLow) ? low : math.min(overnightLow, low)
+    onIdentity := onIdentity[1]
+    onCoverage := onCoverage[1] and rangeChartValid and validOHLC and onCloseWithin and time == onLastClose[1]
+    onHighRaw := onCoverage ? math.max(onHighRaw[1], high) : na
+    onLowRaw := onCoverage ? math.min(onLowRaw[1], low) : na
+    onLastClose := time_close
+else
+    onIdentity := onIdentity[1]
+    onCoverage := onCoverage[1]
+    onHighRaw := onHighRaw[1]
+    onLowRaw := onLowRaw[1]
+    onLastClose := onLastClose[1]
+bool overnightCurrent = not na(onIdentity) and onIdentity == tradingDayKey and onCoverage
+bool overnightConfirmed = overnightCurrent and not inOvernight and f_at_boundary(onLastClose, overnightEndMinute)
+float overnightHigh = overnightCurrent and (inOvernight or overnightConfirmed) ? onHighRaw : na
+float overnightLow = overnightCurrent and (inOvernight or overnightConfirmed) ? onLowRaw : na
 float overnightMid = (overnightHigh + overnightLow) * 0.5
 
-var float orHigh = na
-var float orLow = na
-if newRTH
-    orHigh := na
-    orLow := na
-if newOR
-    orHigh := high
-    orLow := low
-else if inOR
-    orHigh := na(orHigh) ? high : math.max(orHigh, high)
-    orLow := na(orLow) ? low : math.min(orLow, low)
-float orMid = (orHigh + orLow) * 0.5
-bool orReadyForDisplay = not na(orHigh) and not na(orLow) and (showORDeveloping or not inOR)
-bool orReadyForState = not na(orHigh) and not na(orLow) and not inOR
+f_collect_range(bool active, bool newSession, int startTs, int endTs, bool usableBar) =>
+    var float hi = na
+    var float lo = na
+    var int lastClose = na
+    var bool valid = false
+    if active
+        if time == startTs
+            valid := usableBar
+            hi := valid ? high : na
+            lo := valid ? low : na
+        else
+            valid := not newSession and active[1] and valid[1] and time == lastClose[1] and usableBar
+            hi := valid ? math.max(hi[1], high) : na
+            lo := valid ? math.min(lo[1], low) : na
+        lastClose := time_close
+    else
+        valid := not newSession and valid[1]
+        hi := valid ? hi[1] : na
+        lo := valid ? lo[1] : na
+        lastClose := valid ? lastClose[1] : na
+    bool complete = valid and not active and lastClose == endTs
+    [hi, lo, valid, complete]
 
-var float ibHigh = na
-var float ibLow = na
-if newRTH
-    ibHigh := na
-    ibLow := na
-if newIB
-    ibHigh := high
-    ibLow := low
-else if inIB
-    ibHigh := na(ibHigh) ? high : math.max(ibHigh, high)
-    ibLow := na(ibLow) ? low : math.min(ibLow, low)
+[orHighRaw, orLowRaw, orCoverage, orComplete] = f_collect_range(inOR, newRTH, rthStartTs, orEndTs, validOHLC)
+[ibHighRaw, ibLowRaw, ibCoverage, ibComplete] = f_collect_range(inIB, newRTH, rthStartTs, ibEndTs, validOHLC)
+var int rangeDayKey = na
+rangeDayKey := newRTH ? localSessionDayKey : rangeDayKey[1]
+bool currentRangeDay = rangeDayKey == localSessionDayKey
+float orHigh = currentRangeDay and (inOR or orComplete) ? orHighRaw : na
+float orLow = currentRangeDay and (inOR or orComplete) ? orLowRaw : na
+float ibHigh = currentRangeDay and (inIB or ibComplete) ? ibHighRaw : na
+float ibLow = currentRangeDay and (inIB or ibComplete) ? ibLowRaw : na
+float orMid = (orHigh + orLow) * 0.5
 float ibMid = (ibHigh + ibLow) * 0.5
-bool ibReadyForDisplay = not na(ibHigh) and not na(ibLow) and (showIBDeveloping or not inIB)
-bool ibReadyForState = not na(ibHigh) and not na(ibLow) and not inIB
+bool orReadyForState = currentRangeDay and orComplete
+bool ibReadyForState = currentRangeDay and ibComplete
+bool orReadyForDisplay = orReadyForState or (showORDeveloping and currentRangeDay and inOR and orCoverage)
+bool ibReadyForDisplay = ibReadyForState or (showIBDeveloping and currentRangeDay and inIB and ibCoverage)
 
 string standardTicker = ticker.standard(syminfo.tickerid)
 [exchangePreviousHigh, exchangePreviousLow, exchangePreviousTime] = request.security(
@@ -360,35 +469,51 @@ bool vwapReset = switch vwapAnchor
     => newWeek
 
 var float cumulativeVolume = 0.0
-var float cumulativePV = 0.0
-var float cumulativeP2V = 0.0
-var float cumulativePrice = 0.0
-var float cumulativePrice2 = 0.0
+var float weightedMean = na
+var float weightedM2 = 0.0
+var float unweightedMean = na
+var float unweightedM2 = 0.0
 var int cumulativeBars = 0
-
-float currentVolume = nz(volume, 0.0)
-if vwapReset
-    cumulativeVolume := 0.0
-    cumulativePV := 0.0
-    cumulativeP2V := 0.0
-    cumulativePrice := 0.0
-    cumulativePrice2 := 0.0
-    cumulativeBars := 0
-
-if vwapInAnchor
-    cumulativeVolume += currentVolume
-    cumulativePV += vwapSource * currentVolume
-    cumulativeP2V += vwapSource * vwapSource * currentVolume
-    cumulativePrice += vwapSource
-    cumulativePrice2 += vwapSource * vwapSource
-    cumulativeBars += 1
-
-float customVWAP = cumulativeVolume > 0.0 ? cumulativePV / cumulativeVolume : na
-float volumeWeightedVariance = cumulativeVolume > 0.0 and not na(customVWAP) ?
-     math.max(cumulativeP2V / cumulativeVolume - customVWAP * customVWAP, 0.0) : na
-float unweightedMean = cumulativeBars > 0 ? cumulativePrice / cumulativeBars : na
-float unweightedVariance = cumulativeBars > 0 and not na(unweightedMean) ?
-     math.max(cumulativePrice2 / cumulativeBars - unweightedMean * unweightedMean, 0.0) : na
+var bool anchorValid = false
+bool anchorStartObserved = switch vwapAnchor
+    "RTH" => rthConfigValid and time == rthStartTs
+    "Full Futures Session" => f_at_boundary(time, futuresStartMinute)
+    => not barstate.isfirst
+bool withinAnchorGap = vwapInAnchor and vwapInAnchor[1] and not vwapReset and time != time_close[1] and (vwapAnchor == "RTH" or vwapAnchor == "Full Futures Session" or (inFutures and inFutures[1] and not newFutures))
+var int fullEndMinute = f_session_minute(futuresSession, 5)
+int closeMinute = f_clock_minute(time_close)
+bool fullCloseInSession = futuresStartMinute > fullEndMinute ? closeMinute >= futuresStartMinute or closeMinute <= fullEndMinute : closeMinute > futuresStartMinute and closeMinute <= fullEndMinute
+bool sessionSampleValid = vwapAnchor == "RTH" ? rthConfigValid and closeMinute <= rthEndMinute and closeMinute > rthStartMinute : vwapAnchor == "Full Futures Session" ? fullCloseInSession : true
+bool incompleteAnchorEnd = not vwapInAnchor and vwapInAnchor[1] and (vwapAnchor == "RTH" ? not f_at_boundary(time_close[1], rthEndMinute) : vwapAnchor == "Full Futures Session" ? not f_at_boundary(time_close[1], fullEndMinute) : false)
+bool sampleValid = sessionSampleValid and rangeChartValid and validOHLC and not na(vwapSource) and not na(volume) and volume >= 0
+anchorValid := vwapReset ? anchorStartObserved and (not vwapInAnchor or sampleValid) : anchorValid[1] and not incompleteAnchorEnd and (not vwapInAnchor or (sampleValid and not withinAnchorGap))
+float baseVolume = vwapReset ? 0.0 : nz(cumulativeVolume[1])
+float baseWeightedMean = vwapReset ? na : weightedMean[1]
+float baseWeightedM2 = vwapReset ? 0.0 : nz(weightedM2[1])
+int baseBars = vwapReset ? 0 : nz(cumulativeBars[1])
+float baseMean = vwapReset ? na : unweightedMean[1]
+float baseM2 = vwapReset ? 0.0 : nz(unweightedM2[1])
+cumulativeVolume := baseVolume
+weightedMean := baseWeightedMean
+weightedM2 := baseWeightedM2
+cumulativeBars := baseBars
+unweightedMean := baseMean
+unweightedM2 := baseM2
+if vwapInAnchor and anchorValid
+    if volume > 0
+        cumulativeVolume := baseVolume + volume
+        float weightedDelta = baseVolume > 0 ? vwapSource - baseWeightedMean : 0.0
+        weightedMean := baseVolume > 0 ? baseWeightedMean + weightedDelta * volume / cumulativeVolume : vwapSource
+        if deviationMethod == "Volume-weighted"
+            weightedM2 := baseWeightedM2 + volume * weightedDelta * (vwapSource - weightedMean)
+    if deviationMethod == "Unweighted"
+        cumulativeBars := baseBars + 1
+        float delta = baseBars > 0 ? vwapSource - baseMean : 0.0
+        unweightedMean := baseBars > 0 ? baseMean + delta / cumulativeBars : vwapSource
+        unweightedM2 := baseM2 + delta * (vwapSource - unweightedMean)
+float customVWAP = anchorValid and cumulativeVolume > 0 ? weightedMean : na
+float volumeWeightedVariance = deviationMethod == "Volume-weighted" and not na(customVWAP) ? math.max(weightedM2 / cumulativeVolume, 0.0) : na
+float unweightedVariance = deviationMethod == "Unweighted" and anchorValid and cumulativeBars > 0 ? math.max(unweightedM2 / cumulativeBars, 0.0) : na
 float customDeviation = deviationMethod == "Volume-weighted" ? math.sqrt(volumeWeightedVariance) : math.sqrt(unweightedVariance)
 
 float vwapUpper1 = customVWAP + customDeviation * bandMult1
@@ -402,14 +527,14 @@ bool vwapVisible = showVWAP and (vwapInAnchor or carryVWAP or vwapAnchor == "Wee
 float fibLow = switch fibAnchor
     "Opening Range"  => orReadyForState ? orLow : na
     "Initial Balance" => ibReadyForState ? ibLow : na
-    "Overnight"      => not inOvernight ? overnightLow : na
+    "Overnight"      => overnightConfirmed ? overnightLow : na
     "Previous Day"   => previousDayLow
     => previousWeekLow
 
 float fibHigh = switch fibAnchor
     "Opening Range"  => orReadyForState ? orHigh : na
     "Initial Balance" => ibReadyForState ? ibHigh : na
-    "Overnight"      => not inOvernight ? overnightHigh : na
+    "Overnight"      => overnightConfirmed ? overnightHigh : na
     "Previous Day"   => previousDayHigh
     => previousWeekHigh
 
@@ -433,7 +558,6 @@ float fibDown1 = fibReady ? fibLow - fibRange * fibProjection1 : na
 float fibDown2 = fibReady ? fibLow - fibRange * fibProjection2 : na
 float fibDown3 = fibReady ? fibLow - fibRange * fibProjection3 : na
 
-const int TRACKED_LEVELS = 17
 const int IDX_PDH  = 0
 const int IDX_PDL  = 1
 const int IDX_PWH  = 2
@@ -452,136 +576,331 @@ const int IDX_FD1  = 14
 const int IDX_RTHO = 15
 const int IDX_FUTO = 16
 
-var float[] trackedPrices = array.new_float(TRACKED_LEVELS, na)
-var string[] trackedNames = array.from(
-     "PDH", "PDL", "PWH", "PWL", "ORH", "ORL", "IBH", "IBL", "ONH", "ONL",
-     "VWAP", "VWAP +1σ", "VWAP −1σ", "Fib Up 1", "Fib Down 1", "RTH Open", "Session Open")
-var float[] trackedWeights = array.from(
-     2.20, 2.20, 2.40, 2.40, 1.70, 1.70, 1.90, 1.90, 1.45, 1.45,
-     1.35, 1.10, 1.10, 0.80, 0.80, 1.15, 1.15)
-var int[] aboveCounts = array.new_int(TRACKED_LEVELS, 0)
-var int[] belowCounts = array.new_int(TRACKED_LEVELS, 0)
-var int[] levelStates = array.new_int(TRACKED_LEVELS, 0)
-var float[] priorTrackedPrices = array.new_float(TRACKED_LEVELS, na)
-var int[] lastStateEventBars = array.new_int(TRACKED_LEVELS, -1000000)
+int fibIdentity = switch fibAnchor
+    "Opening Range" => localSessionDayKey
+    "Initial Balance" => localSessionDayKey
+    "Overnight" => onIdentity
+    "Previous Day" => previousDayIdentity
+    => previousWeekIdentity
+bool fibIdentityReset = na(fibIdentity[1]) or fibIdentity != fibIdentity[1]
 
-array.set(trackedPrices, IDX_PDH,  showPreviousDay ? previousDayHigh : na)
-array.set(trackedPrices, IDX_PDL,  showPreviousDay ? previousDayLow : na)
-array.set(trackedPrices, IDX_PWH,  showPreviousWeek ? previousWeekHigh : na)
-array.set(trackedPrices, IDX_PWL,  showPreviousWeek ? previousWeekLow : na)
-array.set(trackedPrices, IDX_ORH,  showOR and inRTH and orReadyForState ? orHigh : na)
-array.set(trackedPrices, IDX_ORL,  showOR and inRTH and orReadyForState ? orLow : na)
-array.set(trackedPrices, IDX_IBH,  showIB and inRTH and ibReadyForState ? ibHigh : na)
-array.set(trackedPrices, IDX_IBL,  showIB and inRTH and ibReadyForState ? ibLow : na)
-array.set(trackedPrices, IDX_ONH,  showOvernight and not inOvernight ? overnightHigh : na)
-array.set(trackedPrices, IDX_ONL,  showOvernight and not inOvernight ? overnightLow : na)
-array.set(trackedPrices, IDX_VWAP, vwapVisible ? customVWAP : na)
-array.set(trackedPrices, IDX_VU1,  vwapVisible and showBand1 ? vwapUpper1 : na)
-array.set(trackedPrices, IDX_VL1,  vwapVisible and showBand1 ? vwapLower1 : na)
-array.set(trackedPrices, IDX_FU1,  fibReady and showFibExtensions ? fibUp1 : na)
-array.set(trackedPrices, IDX_FD1,  fibReady and showFibExtensions ? fibDown1 : na)
-array.set(trackedPrices, IDX_RTHO, showSessionOpens and inRTH and not na(rthOpen) ? rthOpen : na)
-array.set(trackedPrices, IDX_FUTO, showSessionOpens and inFutures and not na(futuresOpen) ? futuresOpen : na)
-
-float clusterATR = ta.atr(clusterAtrLength)
-float stateATR = ta.atr(stateAtrLength)
-float stateTouchTolerance = stateToleranceMode == "ATR" ? nz(stateATR) * stateTouchAtr : stateTouchTicks * syminfo.mintick
+bool stateEngineEnabled = indicatorEnabled and showStates
+float clusterATR = indicatorEnabled and showClusters and clusterToleranceMode == "ATR" ? ta.atr(clusterAtrLength) : na
+float stateATR = stateEngineEnabled ? ta.atr(stateAtrLength) : na
+float stateTouchTolerance = stateToleranceMode == "ATR" ? stateATR * stateTouchAtr : stateTouchTicks * syminfo.mintick
 float stateAcceptBuffer = stateAcceptTicks * syminfo.mintick
 float upperWick = high - math.max(open, close)
 float lowerWick = math.min(open, close) - low
+bool stateBarEligible = stateEngineEnabled and not na(stateATR) and not na(stateTouchTolerance) and validOHLC and rangeChartValid
+float stateFixedMoveThreshold = syminfo.mintick * 0.001
+float stateWickThreshold = stateATR * stateMinimumWick
+float stateDistanceScale = math.max(stateATR, syminfo.mintick)
 
-int bestEventCode = 0
-int bestEventIndex = -1
-float bestEventPrice = na
-float bestEventScore = -1.0
+f_track_reference(float level, bool identityReset, bool moving) =>
+    var int above = 0
+    var int below = 0
+    var int state = 0
+    var bool armed = false
+    var int lastEvent = na
+    var int contactBar = na
+    int event = 0
+    bool contact = false
+    bool eligible = stateBarEligible and not na(level)
+    float previousLevel = level[1]
+    bool reset = identityReset or not eligible or na(previousLevel) or (not moving and math.abs(level - previousLevel) > stateFixedMoveThreshold)
+    above := reset ? 0 : nz(above[1])
+    below := reset ? 0 : nz(below[1])
+    state := reset ? 0 : nz(state[1])
+    armed := not reset and armed[1]
+    lastEvent := reset ? na : lastEvent[1]
+    contactBar := reset ? na : contactBar[1]
+    if barstate.isconfirmed and eligible and not reset
+        bool touched = low <= level + stateTouchTolerance and high >= level - stateTouchTolerance
+        bool expired = armed and not na(contactBar) and bar_index - contactBar > stateContactExpiry
+        if expired
+            armed := false
+            above := 0
+            below := 0
+        contact := touched and not armed
+        if contact
+            armed := true
+            contactBar := bar_index
+        if armed
+            above := close > level + stateAcceptBuffer ? above + 1 : 0
+            below := close < level - stateAcceptBuffer ? below + 1 : 0
+            bool acceptedAbove = above >= stateAcceptCloses
+            bool acceptedBelow = below >= stateAcceptCloses
+            bool bullishRejection = touched and close[1] > previousLevel and close > level + stateAcceptBuffer and lowerWick >= stateWickThreshold
+            bool bearishRejection = touched and close[1] < previousLevel and close < level - stateAcceptBuffer and upperWick >= stateWickThreshold
+            int raw = acceptedAbove ? 1 : acceptedBelow ? -1 : bullishRejection ? 2 : bearishRejection ? -2 : 0
+            bool cooldownOK = math.abs(raw) == 1 or na(lastEvent) or bar_index - lastEvent > stateCooldownBars
+            event := cooldownOK ? raw : 0
+            if event != 0
+                state := event
+                lastEvent := bar_index
+                armed := false
+                above := 0
+                below := 0
+    [state, event, contact]
 
-bool stateAcceptedAbove = false
-bool stateAcceptedBelow = false
-bool stateRejectedUp = false
-bool stateRejectedDown = false
 
-if indicatorEnabled and showStates and barstate.isconfirmed
-    for i = 0 to TRACKED_LEVELS - 1
-        float levelPrice = array.get(trackedPrices, i)
-        float previousTrackedPrice = array.get(priorTrackedPrices, i)
-        bool isDynamicVWAP = i >= IDX_VWAP and i <= IDX_VL1
-        bool sourceIdentityReset = (
-             (i >= IDX_VWAP and i <= IDX_VL1 and vwapReset) or
-             ((i == IDX_PDH or i == IDX_PDL) and previousDayReferenceChanged) or
-             ((i == IDX_PWH or i == IDX_PWL) and previousWeekReferenceChanged) or
-             (i == IDX_RTHO and newRTH) or
-             (i == IDX_FUTO and newFutures)
-        )
-        bool levelChanged = not na(levelPrice) and not na(previousTrackedPrice) and math.abs(levelPrice - previousTrackedPrice) > math.max(stateTouchTolerance, syminfo.mintick * 2.0)
+float pricePDH = showPreviousDay ? previousDayHigh : na
+[statePDH, eventPDH, contactPDH] = if stateEngineEnabled and showPreviousDay
+    f_track_reference(pricePDH, previousDayReferenceChanged, false)
+else
+    [0, 0, false]
+float pricePDL = showPreviousDay ? previousDayLow : na
+[statePDL, eventPDL, contactPDL] = if stateEngineEnabled and showPreviousDay
+    f_track_reference(pricePDL, previousDayReferenceChanged, false)
+else
+    [0, 0, false]
+float pricePWH = showPreviousWeek ? previousWeekHigh : na
+[statePWH, eventPWH, contactPWH] = if stateEngineEnabled and showPreviousWeek
+    f_track_reference(pricePWH, previousWeekReferenceChanged, false)
+else
+    [0, 0, false]
+float pricePWL = showPreviousWeek ? previousWeekLow : na
+[statePWL, eventPWL, contactPWL] = if stateEngineEnabled and showPreviousWeek
+    f_track_reference(pricePWL, previousWeekReferenceChanged, false)
+else
+    [0, 0, false]
+float priceORH = showOR and inRTH and orReadyForState ? orHigh : na
+[stateORH, eventORH, contactORH] = if stateEngineEnabled and showOR
+    f_track_reference(priceORH, newRTH, false)
+else
+    [0, 0, false]
+float priceORL = showOR and inRTH and orReadyForState ? orLow : na
+[stateORL, eventORL, contactORL] = if stateEngineEnabled and showOR
+    f_track_reference(priceORL, newRTH, false)
+else
+    [0, 0, false]
+float priceIBH = showIB and inRTH and ibReadyForState ? ibHigh : na
+[stateIBH, eventIBH, contactIBH] = if stateEngineEnabled and showIB
+    f_track_reference(priceIBH, newRTH, false)
+else
+    [0, 0, false]
+float priceIBL = showIB and inRTH and ibReadyForState ? ibLow : na
+[stateIBL, eventIBL, contactIBL] = if stateEngineEnabled and showIB
+    f_track_reference(priceIBL, newRTH, false)
+else
+    [0, 0, false]
+float priceONH = showOvernight and overnightConfirmed ? overnightHigh : na
+[stateONH, eventONH, contactONH] = if stateEngineEnabled and showOvernight
+    f_track_reference(priceONH, newOvernight or tradingDayChanged, false)
+else
+    [0, 0, false]
+float priceONL = showOvernight and overnightConfirmed ? overnightLow : na
+[stateONL, eventONL, contactONL] = if stateEngineEnabled and showOvernight
+    f_track_reference(priceONL, newOvernight or tradingDayChanged, false)
+else
+    [0, 0, false]
+float priceVWAP = vwapVisible ? customVWAP : na
+[stateVWAP, eventVWAP, contactVWAP] = if stateEngineEnabled and showVWAP
+    f_track_reference(priceVWAP, vwapReset, true)
+else
+    [0, 0, false]
+float priceVU1 = vwapVisible and showBand1 ? vwapUpper1 : na
+[stateVU1, eventVU1, contactVU1] = if stateEngineEnabled and showVWAP and showBand1
+    f_track_reference(priceVU1, vwapReset, true)
+else
+    [0, 0, false]
+float priceVL1 = vwapVisible and showBand1 ? vwapLower1 : na
+[stateVL1, eventVL1, contactVL1] = if stateEngineEnabled and showVWAP and showBand1
+    f_track_reference(priceVL1, vwapReset, true)
+else
+    [0, 0, false]
+float priceFU1 = fibReady and showFibExtensions ? fibUp1 : na
+[stateFU1, eventFU1, contactFU1] = if stateEngineEnabled and showFib and showFibExtensions
+    f_track_reference(priceFU1, fibIdentityReset, false)
+else
+    [0, 0, false]
+float priceFD1 = fibReady and showFibExtensions ? fibDown1 : na
+[stateFD1, eventFD1, contactFD1] = if stateEngineEnabled and showFib and showFibExtensions
+    f_track_reference(priceFD1, fibIdentityReset, false)
+else
+    [0, 0, false]
+float priceRTHO = showSessionOpens and inRTH ? rthOpen : na
+[stateRTHO, eventRTHO, contactRTHO] = if stateEngineEnabled and showSessionOpens
+    f_track_reference(priceRTHO, newRTH, false)
+else
+    [0, 0, false]
+float priceFUTO = showSessionOpens and inFutures ? futuresOpen : na
+[stateFUTO, eventFUTO, contactFUTO] = if stateEngineEnabled and showSessionOpens
+    f_track_reference(priceFUTO, newFutures, false)
+else
+    [0, 0, false]
 
-        if sourceIdentityReset
-            array.set(aboveCounts, i, 0)
-            array.set(belowCounts, i, 0)
-            array.set(levelStates, i, 0)
-            array.set(priorTrackedPrices, i, na)
-            array.set(lastStateEventBars, i, -1000000)
-            previousTrackedPrice := na
+f_event_score(int event, float level, float weight) =>
+    event == 0 or na(level) or na(stateATR) ? -1.0 : (math.abs(event) == 1 ? 2.0 : 1.0) * weight / (1.0 + math.abs(close - level) / stateDistanceScale)
 
-        if na(levelPrice)
-            array.set(aboveCounts, i, 0)
-            array.set(belowCounts, i, 0)
-            array.set(levelStates, i, 0)
-        else
-            if levelChanged and not isDynamicVWAP
-                array.set(aboveCounts, i, 0)
-                array.set(belowCounts, i, 0)
-                array.set(levelStates, i, 0)
-                array.set(lastStateEventBars, i, -1000000)
-                previousTrackedPrice := na
+float scorePDH = eventPDH != 0 ? f_event_score(eventPDH, pricePDH, 2.20) : -1.0
+float scorePDL = eventPDL != 0 ? f_event_score(eventPDL, pricePDL, 2.20) : -1.0
+float scorePWH = eventPWH != 0 ? f_event_score(eventPWH, pricePWH, 2.40) : -1.0
+float scorePWL = eventPWL != 0 ? f_event_score(eventPWL, pricePWL, 2.40) : -1.0
+float scoreORH = eventORH != 0 ? f_event_score(eventORH, priceORH, 1.70) : -1.0
+float scoreORL = eventORL != 0 ? f_event_score(eventORL, priceORL, 1.70) : -1.0
+float scoreIBH = eventIBH != 0 ? f_event_score(eventIBH, priceIBH, 1.90) : -1.0
+float scoreIBL = eventIBL != 0 ? f_event_score(eventIBL, priceIBL, 1.90) : -1.0
+float scoreONH = eventONH != 0 ? f_event_score(eventONH, priceONH, 1.45) : -1.0
+float scoreONL = eventONL != 0 ? f_event_score(eventONL, priceONL, 1.45) : -1.0
+float scoreVWAP = eventVWAP != 0 ? f_event_score(eventVWAP, priceVWAP, 1.35) : -1.0
+float scoreVU1 = eventVU1 != 0 ? f_event_score(eventVU1, priceVU1, 1.10) : -1.0
+float scoreVL1 = eventVL1 != 0 ? f_event_score(eventVL1, priceVL1, 1.10) : -1.0
+float scoreFU1 = eventFU1 != 0 ? f_event_score(eventFU1, priceFU1, 0.80) : -1.0
+float scoreFD1 = eventFD1 != 0 ? f_event_score(eventFD1, priceFD1, 0.80) : -1.0
+float scoreRTHO = eventRTHO != 0 ? f_event_score(eventRTHO, priceRTHO, 1.15) : -1.0
+float scoreFUTO = eventFUTO != 0 ? f_event_score(eventFUTO, priceFUTO, 1.15) : -1.0
+float bestEventScore = math.max(scorePDH, scorePDL, scorePWH, scorePWL, scoreORH, scoreORL, scoreIBH, scoreIBL, scoreONH, scoreONL, scoreVWAP, scoreVU1, scoreVL1, scoreFU1, scoreFD1, scoreRTHO, scoreFUTO)
+int bestEventIndex = switch
+    bestEventScore < 0 => -1
+    scorePDH == bestEventScore => IDX_PDH
+    scorePDL == bestEventScore => IDX_PDL
+    scorePWH == bestEventScore => IDX_PWH
+    scorePWL == bestEventScore => IDX_PWL
+    scoreORH == bestEventScore => IDX_ORH
+    scoreORL == bestEventScore => IDX_ORL
+    scoreIBH == bestEventScore => IDX_IBH
+    scoreIBL == bestEventScore => IDX_IBL
+    scoreONH == bestEventScore => IDX_ONH
+    scoreONL == bestEventScore => IDX_ONL
+    scoreVWAP == bestEventScore => IDX_VWAP
+    scoreVU1 == bestEventScore => IDX_VU1
+    scoreVL1 == bestEventScore => IDX_VL1
+    scoreFU1 == bestEventScore => IDX_FU1
+    scoreFD1 == bestEventScore => IDX_FD1
+    scoreRTHO == bestEventScore => IDX_RTHO
+    scoreFUTO == bestEventScore => IDX_FUTO
+    => -1
+int bestEventCode = switch bestEventIndex
+    IDX_PDH => eventPDH
+    IDX_PDL => eventPDL
+    IDX_PWH => eventPWH
+    IDX_PWL => eventPWL
+    IDX_ORH => eventORH
+    IDX_ORL => eventORL
+    IDX_IBH => eventIBH
+    IDX_IBL => eventIBL
+    IDX_ONH => eventONH
+    IDX_ONL => eventONL
+    IDX_VWAP => eventVWAP
+    IDX_VU1 => eventVU1
+    IDX_VL1 => eventVL1
+    IDX_FU1 => eventFU1
+    IDX_FD1 => eventFD1
+    IDX_RTHO => eventRTHO
+    IDX_FUTO => eventFUTO
+    => 0
+float bestEventPrice = switch bestEventIndex
+    IDX_PDH => pricePDH
+    IDX_PDL => pricePDL
+    IDX_PWH => pricePWH
+    IDX_PWL => pricePWL
+    IDX_ORH => priceORH
+    IDX_ORL => priceORL
+    IDX_IBH => priceIBH
+    IDX_IBL => priceIBL
+    IDX_ONH => priceONH
+    IDX_ONL => priceONL
+    IDX_VWAP => priceVWAP
+    IDX_VU1 => priceVU1
+    IDX_VL1 => priceVL1
+    IDX_FU1 => priceFU1
+    IDX_FD1 => priceFD1
+    IDX_RTHO => priceRTHO
+    IDX_FUTO => priceFUTO
+    => na
+f_ref_name(int index) =>
+    switch index
+        IDX_PDH => "PDH"
+        IDX_PDL => "PDL"
+        IDX_PWH => "PWH"
+        IDX_PWL => "PWL"
+        IDX_ORH => "ORH"
+        IDX_ORL => "ORL"
+        IDX_IBH => "IBH"
+        IDX_IBL => "IBL"
+        IDX_ONH => "ONH"
+        IDX_ONL => "ONL"
+        IDX_VWAP => "VWAP"
+        IDX_VU1 => "VWAP +1σ"
+        IDX_VL1 => "VWAP −1σ"
+        IDX_FU1 => "Fib Up 1"
+        IDX_FD1 => "Fib Down 1"
+        IDX_RTHO => "RTH Open"
+        IDX_FUTO => "Session Open"
+        => ""
+f_ref_state(int index) =>
+    switch index
+        IDX_PDH => statePDH
+        IDX_PDL => statePDL
+        IDX_PWH => statePWH
+        IDX_PWL => statePWL
+        IDX_ORH => stateORH
+        IDX_ORL => stateORL
+        IDX_IBH => stateIBH
+        IDX_IBL => stateIBL
+        IDX_ONH => stateONH
+        IDX_ONL => stateONL
+        IDX_VWAP => stateVWAP
+        IDX_VU1 => stateVU1
+        IDX_VL1 => stateVL1
+        IDX_FU1 => stateFU1
+        IDX_FD1 => stateFD1
+        IDX_RTHO => stateRTHO
+        IDX_FUTO => stateFUTO
+        => 0
 
-            bool aboveLevel = close > levelPrice + stateAcceptBuffer
-            bool belowLevel = close < levelPrice - stateAcceptBuffer
-            int nextAboveCount = aboveLevel ? array.get(aboveCounts, i) + 1 : 0
-            int nextBelowCount = belowLevel ? array.get(belowCounts, i) + 1 : 0
-            array.set(aboveCounts, i, nextAboveCount)
-            array.set(belowCounts, i, nextBelowCount)
+bool stateAcceptedAbove = bestEventCode == 1
+bool stateAcceptedBelow = bestEventCode == -1
+bool stateRejectedUp = bestEventCode == 2
+bool stateRejectedDown = bestEventCode == -2
 
-            bool acceptedAbove = nextAboveCount == stateAcceptCloses
-            bool acceptedBelow = nextBelowCount == stateAcceptCloses
+int researchEvent = switch researchReference
+    "PDH" => eventPDH
+    "PDL" => eventPDL
+    "PWH" => eventPWH
+    "PWL" => eventPWL
+    "ORH" => eventORH
+    "ORL" => eventORL
+    "IBH" => eventIBH
+    "IBL" => eventIBL
+    "ONH" => eventONH
+    "ONL" => eventONL
+    "VWAP" => eventVWAP
+    "VWAP +1σ" => eventVU1
+    "VWAP −1σ" => eventVL1
+    "Fib Up 1" => eventFU1
+    "Fib Down 1" => eventFD1
+    "RTH Open" => eventRTHO
+    "Session Open" => eventFUTO
+    => 0
+bool researchContact = switch researchReference
+    "PDH" => contactPDH
+    "PDL" => contactPDL
+    "PWH" => contactPWH
+    "PWL" => contactPWL
+    "ORH" => contactORH
+    "ORL" => contactORL
+    "IBH" => contactIBH
+    "IBL" => contactIBL
+    "ONH" => contactONH
+    "ONL" => contactONL
+    "VWAP" => contactVWAP
+    "VWAP +1σ" => contactVU1
+    "VWAP −1σ" => contactVL1
+    "Fib Up 1" => contactFU1
+    "Fib Down 1" => contactFD1
+    "RTH Open" => contactRTHO
+    "Session Open" => contactFUTO
+    => false
+float researchContacts = researchEnabled ? math.sum(researchContact ? 1.0 : 0.0, researchLookback) : na
+float researchAcceptances = researchEnabled ? math.sum(math.abs(researchEvent) == 1 ? 1.0 : 0.0, researchLookback) : na
+float researchRejections = researchEnabled ? math.sum(math.abs(researchEvent) == 2 ? 1.0 : 0.0, researchLookback) : na
+plot(researchEnabled ? researchContacts : na, "Research: observed contacts", display = display.data_window)
+plot(researchEnabled ? researchAcceptances : na, "Research: acceptance events", display = display.data_window)
+plot(researchEnabled ? researchRejections : na, "Research: rejection events", display = display.data_window)
 
-            bool hasPriorReference = not na(previousTrackedPrice)
-            bool priorBelow = hasPriorReference and close[1] < previousTrackedPrice
-            bool priorAbove = hasPriorReference and close[1] > previousTrackedPrice
-            bool bearishRejection = priorBelow and high >= levelPrice - stateTouchTolerance and close < levelPrice - stateAcceptBuffer and upperWick >= nz(stateATR) * stateMinimumWick
-            bool bullishRejection = priorAbove and low <= levelPrice + stateTouchTolerance and close > levelPrice + stateAcceptBuffer and lowerWick >= nz(stateATR) * stateMinimumWick
-
-            int rawEventCode = acceptedAbove ? 1 : acceptedBelow ? -1 : bullishRejection ? 2 : bearishRejection ? -2 : 0
-            int previousEventBar = array.get(lastStateEventBars, i)
-            bool cooldownComplete = math.abs(rawEventCode) == 1 or bar_index - previousEventBar > stateCooldownBars
-            int eventCode = cooldownComplete ? rawEventCode : 0
-            if eventCode != 0
-                array.set(lastStateEventBars, i, bar_index)
-                float eventPriority = (math.abs(eventCode) == 1 ? 2.0 : 1.0) * array.get(trackedWeights, i)
-                float normalizedDistance = nz(stateATR) > 0.0 ? math.abs(close - levelPrice) / stateATR : math.abs(close - levelPrice) / syminfo.mintick
-                float eventScore = eventPriority / (1.0 + normalizedDistance)
-                if eventScore > bestEventScore
-                    bestEventCode := eventCode
-                    bestEventIndex := i
-                    bestEventPrice := levelPrice
-                    bestEventScore := eventScore
-
-            if acceptedAbove
-                array.set(levelStates, i, 1)
-            else if acceptedBelow
-                array.set(levelStates, i, -1)
-            else if bullishRejection
-                array.set(levelStates, i, 2)
-            else if bearishRejection
-                array.set(levelStates, i, -2)
-
-        array.set(priorTrackedPrices, i, levelPrice)
-
-stateAcceptedAbove := bestEventCode == 1
-stateAcceptedBelow := bestEventCode == -1
-stateRejectedUp := bestEventCode == 2
-stateRejectedDown := bestEventCode == -2
-
-string bestEventName = bestEventIndex >= 0 ? array.get(trackedNames, bestEventIndex) : ""
+string bestEventName = f_ref_name(bestEventIndex)
 string bestEventState = switch bestEventCode
     1  => "accepted_above"
     -1 => "accepted_below"
@@ -628,7 +947,7 @@ if bestEventCode != 0 and showStateLabels
 if enableDynamicAlerts and bestEventCode != 0
     string jsonMessage = "{" +
          "\"source\":\"meridian_futures_levels\"," +
-         "\"version\":\"0.2.0\"," +
+         "\"version\":\"0.3.0-preview\"," +
          "\"event\":\"level_state\"," +
          "\"symbol\":\"" + syminfo.tickerid + "\"," +
          "\"timeframe\":\"" + timeframe.period + "\"," +
@@ -640,7 +959,7 @@ if enableDynamicAlerts and bestEventCode != 0
     alert(jsonMessage, alert.freq_once_per_bar_close)
 
 f_state_color(int index, color baseColor) =>
-    int currentState = array.get(levelStates, index)
+    int currentState = f_ref_state(index)
     stateAwareColors and currentState > 0 ? supportColor : stateAwareColors and currentState < 0 ? resistanceColor : baseColor
 
 color pdhColor = f_state_color(IDX_PDH, dayReferenceColor)
@@ -847,85 +1166,72 @@ string labelONH = compactHorizontalLabels ? "ONH" : "OVERNIGHT HIGH"
 string labelONL = compactHorizontalLabels ? "ONL" : "OVERNIGHT LOW"
 string labelSessionOpen = compactHorizontalLabels ? "SESSION OPEN" : "FUTURES SESSION OPEN"
 
-var label[] liveLevelTags = array.new_label(11)
+var label orHighTag = na
+var label orLowTag = na
+var label orMidTag = na
+var label ibHighTag = na
+var label ibLowTag = na
+var label ibMidTag = na
+var label overnightHighTag = na
+var label overnightLowTag = na
+var label vwapTag = na
+var label rthOpenTag = na
+var label futuresOpenTag = na
 if barstate.islast
-    float[] liveTagPrices = array.from(orHigh, orLow, orMid, ibHigh, ibLow, ibMid, overnightHigh, overnightLow, customVWAP, rthOpen, futuresOpen)
-    string[] liveTagNames = array.from(labelORH, labelORL, labelORM, labelIBH, labelIBL, labelIBM, labelONH, labelONL, "VWAP", "RTH OPEN", labelSessionOpen)
-    color[] liveTagColors = array.from(orhColor, orlColor, color.new(accentColor, 18), ibhColor, iblColor, color.new(secondaryColor, 18), onhColor, onlColor, liveVWAPColor, color.new(textColor, 20), color.new(neutralColor, 20))
-    bool[] liveTagEnabled = array.from(
-         indicatorEnabled and showLiveLevelTags and showOR and orReadyForDisplay,
-         indicatorEnabled and showLiveLevelTags and showOR and orReadyForDisplay,
-         indicatorEnabled and showLiveLevelTags and showOR and showORMid and orReadyForDisplay,
-         indicatorEnabled and showLiveLevelTags and showIB and ibReadyForDisplay,
-         indicatorEnabled and showLiveLevelTags and showIB and ibReadyForDisplay,
-         indicatorEnabled and showLiveLevelTags and showIB and showIBMid and ibReadyForDisplay,
-         indicatorEnabled and showLiveLevelTags and showOvernight and (inOvernight or inRTH),
-         indicatorEnabled and showLiveLevelTags and showOvernight and (inOvernight or inRTH),
-         indicatorEnabled and showLiveLevelTags and vwapVisible,
-         indicatorEnabled and showLiveLevelTags and showSessionOpens and not na(rthOpen) and inRTH,
-         indicatorEnabled and showLiveLevelTags and showSessionOpens and not na(futuresOpen) and inFutures)
-
-    for i = 0 to 10
-        label currentTag = array.get(liveLevelTags, i)
-        float tagPrice = array.get(liveTagPrices, i)
-        bool tagEnabled = array.get(liveTagEnabled, i) and not na(tagPrice)
-        bool isRthRangeTag = i <= 5
-        int activeRangeTagX = bar_index + horizontalLabelOffsetBars
-        int completedRangeTagX = nz(rthEndBar, bar_index)
-        int tagX = isRthRangeTag ? (inRTH ? activeRangeTagX : completedRangeTagX) : activeRangeTagX
-        color tagColor = array.get(liveTagColors, i)
-        string tagText = f_level_tag(array.get(liveTagNames, i), tagPrice)
-        float tagY = f_horizontal_label_y(tagPrice)
-
-        if tagEnabled
-            if na(currentTag)
-                currentTag := label.new(tagX, tagY, tagText, xloc = xloc.bar_index,
-                     style = label.style_none, color = color.new(tagColor, 100),
-                     textcolor = tagColor, textalign = text.align_right, size = f_label_size(horizontalLabelTextSize))
-                array.set(liveLevelTags, i, currentTag)
-            else
-                label.set_xy(currentTag, tagX, tagY)
-                label.set_text(currentTag, tagText)
-                label.set_color(currentTag, color.new(tagColor, 100))
-                label.set_textcolor(currentTag, tagColor)
-                label.set_textalign(currentTag, text.align_right)
-                label.set_size(currentTag, f_label_size(horizontalLabelTextSize))
-        else
-            if not na(currentTag)
-                label.delete(currentTag)
-                array.set(liveLevelTags, i, na)
+    int activeTagX = bar_index + horizontalLabelOffsetBars
+    int rangeTagX = inRTH ? activeTagX : nz(rthEndBar, bar_index)
+    bool tagsEnabled = indicatorEnabled and showLiveLevelTags
+    orHighTag := f_sync_fixed_tag(orHighTag, tagsEnabled and showOR and orReadyForDisplay, rangeTagX, orHigh, f_level_tag(labelORH, orHigh), orhColor)
+    orLowTag := f_sync_fixed_tag(orLowTag, tagsEnabled and showOR and orReadyForDisplay, rangeTagX, orLow, f_level_tag(labelORL, orLow), orlColor)
+    orMidTag := f_sync_fixed_tag(orMidTag, tagsEnabled and showOR and showORMid and orReadyForDisplay, rangeTagX, orMid, f_level_tag(labelORM, orMid), color.new(accentColor, 18))
+    ibHighTag := f_sync_fixed_tag(ibHighTag, tagsEnabled and showIB and ibReadyForDisplay, rangeTagX, ibHigh, f_level_tag(labelIBH, ibHigh), ibhColor)
+    ibLowTag := f_sync_fixed_tag(ibLowTag, tagsEnabled and showIB and ibReadyForDisplay, rangeTagX, ibLow, f_level_tag(labelIBL, ibLow), iblColor)
+    ibMidTag := f_sync_fixed_tag(ibMidTag, tagsEnabled and showIB and showIBMid and ibReadyForDisplay, rangeTagX, ibMid, f_level_tag(labelIBM, ibMid), color.new(secondaryColor, 18))
+    overnightHighTag := f_sync_fixed_tag(overnightHighTag, tagsEnabled and showOvernight and (inOvernight or inRTH), activeTagX, overnightHigh, f_level_tag(labelONH, overnightHigh), onhColor)
+    overnightLowTag := f_sync_fixed_tag(overnightLowTag, tagsEnabled and showOvernight and (inOvernight or inRTH), activeTagX, overnightLow, f_level_tag(labelONL, overnightLow), onlColor)
+    vwapTag := f_sync_fixed_tag(vwapTag, tagsEnabled and vwapVisible, activeTagX, customVWAP, f_level_tag("VWAP", customVWAP), liveVWAPColor)
+    rthOpenTag := f_sync_fixed_tag(rthOpenTag, tagsEnabled and showSessionOpens and not na(rthOpen) and inRTH, activeTagX, rthOpen, f_level_tag("RTH OPEN", rthOpen), color.new(textColor, 20))
+    futuresOpenTag := f_sync_fixed_tag(futuresOpenTag, tagsEnabled and showSessionOpens and not na(futuresOpen) and inFutures, activeTagX, futuresOpen, f_level_tag(labelSessionOpen, futuresOpen), color.new(neutralColor, 20))
 
 var line[] timeMarkerLines = array.new_line()
 var label[] timeMarkerLabels = array.new_label()
 var int[] timeMarkerDayKeys = array.new_int()
 var int lastTimeMarkerTimestamp = na
 
-int markerDayKey = year(time, sessionTimezone) * 10000 + month(time, sessionTimezone) * 100 + dayofmonth(time, sessionTimezone)
+int markerDayKey = localSessionDayKey
+bool markersEnabled = indicatorEnabled and showTimeMarkers and timeframe.isintraday
 var int activeMarkerDayKey = na
 var float activeMarkerDayHigh = na
-if na(activeMarkerDayKey) or markerDayKey != activeMarkerDayKey
-    activeMarkerDayKey := markerDayKey
-    activeMarkerDayHigh := high
-else
-    activeMarkerDayHigh := math.max(nz(activeMarkerDayHigh, high), high)
+if markersEnabled
+    if na(activeMarkerDayKey) or markerDayKey != activeMarkerDayKey
+        activeMarkerDayKey := markerDayKey
+        activeMarkerDayHigh := high
+    else
+        activeMarkerDayHigh := math.max(nz(activeMarkerDayHigh, high), high)
 
-float markerAtr = nz(ta.atr(14), high - low)
+float markerAtr = markersEnabled ? nz(ta.atr(14), high - low) : na
 float markerLabelY = activeMarkerDayHigh + markerAtr * timeMarkerTopPaddingAtr
 float markerVerticalSpan = math.max(markerAtr * 2.5, syminfo.mintick * 50.0)
 color markerLineColor = color.new(timeMarkerColor, timeMarkerTransparency)
 color markerTextColor = color.new(timeMarkerColor, 0)
 
-if indicatorEnabled and showTimeMarkers and timeframe.isintraday
-    bool hitPremarket = f_bar_reaches_time(8, 30, sessionTimezone)
-    bool hitOpen = f_bar_reaches_time(9, 30, sessionTimezone)
-    bool hitKillzoneEnd = f_bar_reaches_time(11, 0, sessionTimezone)
-    bool hitClose = f_bar_reaches_time(16, 0, sessionTimezone)
+var int premarketTs = na
+var int marketOpenTs = na
+var int killzoneEndTs = na
+var int marketCloseTs = na
+if markersEnabled
+    if localSessionDayChanged or na(premarketTs)
+        premarketTs := timestamp(sessionTimezone, localYear, localMonth, localDay, 8, 30)
+        marketOpenTs := timestamp(sessionTimezone, localYear, localMonth, localDay, 9, 30)
+        killzoneEndTs := timestamp(sessionTimezone, localYear, localMonth, localDay, 11, 0)
+        marketCloseTs := timestamp(sessionTimezone, localYear, localMonth, localDay, 16, 0)
+    bool hitPremarket = f_bar_reaches_time(premarketTs)
+    bool hitOpen = f_bar_reaches_time(marketOpenTs)
+    bool hitKillzoneEnd = f_bar_reaches_time(killzoneEndTs)
+    bool hitClose = f_bar_reaches_time(marketCloseTs)
 
     if hitPremarket or hitOpen or hitKillzoneEnd or hitClose
-        int markerTs = hitPremarket ? timestamp(sessionTimezone, year(time, sessionTimezone), month(time, sessionTimezone), dayofmonth(time, sessionTimezone), 8, 30) :
-             hitOpen ? timestamp(sessionTimezone, year(time, sessionTimezone), month(time, sessionTimezone), dayofmonth(time, sessionTimezone), 9, 30) :
-             hitKillzoneEnd ? timestamp(sessionTimezone, year(time, sessionTimezone), month(time, sessionTimezone), dayofmonth(time, sessionTimezone), 11, 0) :
-             timestamp(sessionTimezone, year(time, sessionTimezone), month(time, sessionTimezone), dayofmonth(time, sessionTimezone), 16, 0)
+        int markerTs = hitPremarket ? premarketTs : hitOpen ? marketOpenTs : hitKillzoneEnd ? killzoneEndTs : marketCloseTs
         if na(lastTimeMarkerTimestamp) or markerTs != lastTimeMarkerTimestamp
             lastTimeMarkerTimestamp := markerTs
             string markerTextSingle = hitPremarket ? "PRE-MARKET" : hitOpen ? "MARKET OPEN" : hitKillzoneEnd ? "NY KILLZONE END" : "MARKET CLOSE"
@@ -947,13 +1253,12 @@ if indicatorEnabled and showTimeMarkers and timeframe.isintraday
         label.delete(array.shift(timeMarkerLabels))
         array.shift(timeMarkerDayKeys)
 
-    if array.size(timeMarkerLabels) > 0
-        for markerIndex = 0 to array.size(timeMarkerLabels) - 1
+    if showTimeMarkerLabels and array.size(timeMarkerLabels) > 0
+        for markerIndex = array.size(timeMarkerLabels) - 1 to 0
+            if array.get(timeMarkerDayKeys, markerIndex) != markerDayKey
+                break
             label markerLabel = array.get(timeMarkerLabels, markerIndex)
-            if barstate.islast
-                label.set_size(markerLabel, f_label_size(timeMarkerTextSize))
-            if array.get(timeMarkerDayKeys, markerIndex) == markerDayKey
-                label.set_y(markerLabel, markerLabelY)
+            label.set_y(markerLabel, markerLabelY)
 else if barstate.islast
     while array.size(timeMarkerLines) > 0
         line.delete(array.pop(timeMarkerLines))
@@ -966,139 +1271,75 @@ if barstate.islast and not showTimeMarkerLabels
         label.delete(array.pop(timeMarkerLabels))
     array.clear(timeMarkerDayKeys)
 
-var line[] referenceLines = array.new_line(4)
-var label[] referenceLabels = array.new_label(4)
+var line pdhLine = na
+var line pdlLine = na
+var line pwhLine = na
+var line pwlLine = na
+var label pdhTag = na
+var label pdlTag = na
+var label pwhTag = na
+var label pwlTag = na
 
 if barstate.islast
-    float[] referencePrices = array.from(previousDayHigh, previousDayLow, previousWeekHigh, previousWeekLow)
-    string[] referenceNames = array.from(compactHorizontalLabels ? "PDH" : "PRIOR DAY HIGH", compactHorizontalLabels ? "PDL" : "PRIOR DAY LOW", compactHorizontalLabels ? "PWH" : "PRIOR WEEK HIGH", compactHorizontalLabels ? "PWL" : "PRIOR WEEK LOW")
-    color[] referenceColors = array.from(pdhColor, pdlColor, pwhColor, pwlColor)
-    bool[] referenceEnabled = array.from(
-         indicatorEnabled and showPreviousDay,
-         indicatorEnabled and showPreviousDay,
-         indicatorEnabled and showPreviousWeek,
-         indicatorEnabled and showPreviousWeek)
+    int fixedReferenceEndX = bar_index + rightExtension
+    int fixedDayStartX = math.max(nz(previousDayReferenceStartBar, bar_index), bar_index - 9999)
+    int fixedWeekStartX = math.max(nz(previousWeekReferenceStartBar, bar_index), bar_index - 9999)
+    pdhLine := f_sync_fixed_line(pdhLine, indicatorEnabled and showPreviousDay, fixedDayStartX, fixedReferenceEndX, previousDayHigh, pdhColor, referenceStyle, referenceLineWidth)
+    pdlLine := f_sync_fixed_line(pdlLine, indicatorEnabled and showPreviousDay, fixedDayStartX, fixedReferenceEndX, previousDayLow, pdlColor, referenceStyle, referenceLineWidth)
+    pwhLine := f_sync_fixed_line(pwhLine, indicatorEnabled and showPreviousWeek, fixedWeekStartX, fixedReferenceEndX, previousWeekHigh, pwhColor, referenceStyle, referenceLineWidth)
+    pwlLine := f_sync_fixed_line(pwlLine, indicatorEnabled and showPreviousWeek, fixedWeekStartX, fixedReferenceEndX, previousWeekLow, pwlColor, referenceStyle, referenceLineWidth)
 
-    for i = 0 to 3
-        line existingLine = array.get(referenceLines, i)
-        label existingLabel = array.get(referenceLabels, i)
-        float levelPrice = array.get(referencePrices, i)
-        bool levelEnabled = array.get(referenceEnabled, i) and not na(levelPrice)
-        int referenceStartBar = i < 2 ? nz(previousDayReferenceStartBar, bar_index) : nz(previousWeekReferenceStartBar, bar_index)
-        int startX = math.max(referenceStartBar, bar_index - 9999)
-        int endX = bar_index + rightExtension
-        string levelName = array.get(referenceNames, i)
-        color levelColor = array.get(referenceColors, i)
+    int fixedReferenceTagX = bar_index + horizontalLabelOffsetBars
+    bool referenceTagsEnabled = indicatorEnabled and showLiveLevelTags
+    pdhTag := f_sync_fixed_tag(pdhTag, referenceTagsEnabled and showPreviousDay, fixedReferenceTagX, previousDayHigh, f_level_tag(compactHorizontalLabels ? "PDH" : "PRIOR DAY HIGH", previousDayHigh), pdhColor)
+    pdlTag := f_sync_fixed_tag(pdlTag, referenceTagsEnabled and showPreviousDay, fixedReferenceTagX, previousDayLow, f_level_tag(compactHorizontalLabels ? "PDL" : "PRIOR DAY LOW", previousDayLow), pdlColor)
+    pwhTag := f_sync_fixed_tag(pwhTag, referenceTagsEnabled and showPreviousWeek, fixedReferenceTagX, previousWeekHigh, f_level_tag(compactHorizontalLabels ? "PWH" : "PRIOR WEEK HIGH", previousWeekHigh), pwhColor)
+    pwlTag := f_sync_fixed_tag(pwlTag, referenceTagsEnabled and showPreviousWeek, fixedReferenceTagX, previousWeekLow, f_level_tag(compactHorizontalLabels ? "PWL" : "PRIOR WEEK LOW", previousWeekLow), pwlColor)
 
-        if levelEnabled
-            if na(existingLine)
-                existingLine := line.new(startX, levelPrice, endX, levelPrice,
-                     xloc = xloc.bar_index, extend = extend.none, color = levelColor,
-                     style = f_line_style(referenceStyle), width = referenceLineWidth)
-                array.set(referenceLines, i, existingLine)
-            else
-                line.set_xy1(existingLine, startX, levelPrice)
-                line.set_xy2(existingLine, endX, levelPrice)
-                line.set_color(existingLine, levelColor)
-                line.set_style(existingLine, f_line_style(referenceStyle))
-                line.set_width(existingLine, referenceLineWidth)
-
-            if showLiveLevelTags
-                string tagText = f_level_tag(levelName, levelPrice)
-                int labelX = bar_index + horizontalLabelOffsetBars
-                float labelY = f_horizontal_label_y(levelPrice)
-                if na(existingLabel)
-                    existingLabel := label.new(labelX, labelY, tagText,
-                         xloc = xloc.bar_index, style = label.style_none,
-                         color = color.new(levelColor, 100), textcolor = levelColor,
-                         textalign = text.align_right, size = f_label_size(horizontalLabelTextSize))
-                    array.set(referenceLabels, i, existingLabel)
-                else
-                    label.set_xy(existingLabel, labelX, labelY)
-                    label.set_text(existingLabel, tagText)
-                    label.set_color(existingLabel, color.new(levelColor, 100))
-                    label.set_textcolor(existingLabel, levelColor)
-                    label.set_textalign(existingLabel, text.align_right)
-                    label.set_size(existingLabel, f_label_size(horizontalLabelTextSize))
-            else
-                if not na(existingLabel)
-                    label.delete(existingLabel)
-                    array.set(referenceLabels, i, na)
-        else
-            if not na(existingLine)
-                line.delete(existingLine)
-                array.set(referenceLines, i, na)
-            if not na(existingLabel)
-                label.delete(existingLabel)
-                array.set(referenceLabels, i, na)
-
-var line[] fibLines = array.new_line(9)
-var label[] fibLabels = array.new_label(9)
+var line fibR1Line = na
+var line fibR2Line = na
+var line fibR3Line = na
+var line fibUp1Line = na
+var line fibUp2Line = na
+var line fibUp3Line = na
+var line fibDown1Line = na
+var line fibDown2Line = na
+var line fibDown3Line = na
+var label fibR1Tag = na
+var label fibR2Tag = na
+var label fibR3Tag = na
+var label fibUp1Tag = na
+var label fibUp2Tag = na
+var label fibUp3Tag = na
+var label fibDown1Tag = na
+var label fibDown2Tag = na
+var label fibDown3Tag = na
 
 if barstate.islast
-    float[] fibPrices = array.from(fibR1, fibR2, fibR3, fibUp1, fibUp2, fibUp3, fibDown1, fibDown2, fibDown3)
-    string[] fibNames = array.from(
-         str.tostring(fibRetrace1, "#.###"),
-         str.tostring(fibRetrace2, "#.###"),
-         str.tostring(fibRetrace3, "#.###"),
-         str.tostring(1.0 + fibProjection1, "#.###"),
-         str.tostring(1.0 + fibProjection2, "#.###"),
-         str.tostring(1.0 + fibProjection3, "#.###"),
-         str.tostring(-fibProjection1, "#.###"),
-         str.tostring(-fibProjection2, "#.###"),
-         str.tostring(-fibProjection3, "#.###"))
+    int fixedFibStartX = math.max(fibStartBar, bar_index - 9999)
+    int fixedFibEndX = bar_index + rightExtension
+    bool fixedFibEnabled = indicatorEnabled and fibReady
+    fibR1Line := f_sync_fixed_line(fibR1Line, fixedFibEnabled and showFibRetracements, fixedFibStartX, fixedFibEndX, fibR1, color.new(accentColor, 28), fibLineStyle, fibLineWidth)
+    fibR2Line := f_sync_fixed_line(fibR2Line, fixedFibEnabled and showFibRetracements, fixedFibStartX, fixedFibEndX, fibR2, color.new(accentColor, 28), fibLineStyle, fibLineWidth)
+    fibR3Line := f_sync_fixed_line(fibR3Line, fixedFibEnabled and showFibRetracements, fixedFibStartX, fixedFibEndX, fibR3, color.new(accentColor, 28), fibLineStyle, fibLineWidth)
+    fibUp1Line := f_sync_fixed_line(fibUp1Line, fixedFibEnabled and showFibExtensions, fixedFibStartX, fixedFibEndX, fibUp1, color.new(accentColor, 5), fibLineStyle, fibLineWidth)
+    fibUp2Line := f_sync_fixed_line(fibUp2Line, fixedFibEnabled and showFibExtensions, fixedFibStartX, fixedFibEndX, fibUp2, color.new(accentColor, 5), fibLineStyle, fibLineWidth)
+    fibUp3Line := f_sync_fixed_line(fibUp3Line, fixedFibEnabled and showFibExtensions, fixedFibStartX, fixedFibEndX, fibUp3, color.new(accentColor, 5), fibLineStyle, fibLineWidth)
+    fibDown1Line := f_sync_fixed_line(fibDown1Line, fixedFibEnabled and showFibExtensions, fixedFibStartX, fixedFibEndX, fibDown1, color.new(accentColor, 5), fibLineStyle, fibLineWidth)
+    fibDown2Line := f_sync_fixed_line(fibDown2Line, fixedFibEnabled and showFibExtensions, fixedFibStartX, fixedFibEndX, fibDown2, color.new(accentColor, 5), fibLineStyle, fibLineWidth)
+    fibDown3Line := f_sync_fixed_line(fibDown3Line, fixedFibEnabled and showFibExtensions, fixedFibStartX, fixedFibEndX, fibDown3, color.new(accentColor, 5), fibLineStyle, fibLineWidth)
 
-    for i = 0 to 8
-        line fibLine = array.get(fibLines, i)
-        label fibLabel = array.get(fibLabels, i)
-        float levelPrice = array.get(fibPrices, i)
-        bool isRetracement = i <= 2
-        bool levelEnabled = indicatorEnabled and fibReady and not na(levelPrice) and (isRetracement ? showFibRetracements : showFibExtensions)
-        int endX = bar_index + rightExtension
-        color levelColor = isRetracement ? color.new(accentColor, 28) : color.new(accentColor, 5)
-
-        if levelEnabled
-            int safeFibStartBar = math.max(fibStartBar, bar_index - 9999)
-            if na(fibLine)
-                fibLine := line.new(safeFibStartBar, levelPrice, endX, levelPrice,
-                     xloc = xloc.bar_index, extend = extend.none, color = levelColor,
-                     style = f_line_style(fibLineStyle), width = fibLineWidth)
-                array.set(fibLines, i, fibLine)
-            else
-                line.set_xy1(fibLine, safeFibStartBar, levelPrice)
-                line.set_xy2(fibLine, endX, levelPrice)
-                line.set_color(fibLine, levelColor)
-                line.set_style(fibLine, f_line_style(fibLineStyle))
-                line.set_width(fibLine, fibLineWidth)
-
-            if showLiveLevelTags
-                string fibTag = "FIB " + array.get(fibNames, i) + (showPriceInTags ? "  " + str.tostring(levelPrice, format.mintick) : "")
-                int fibLabelX = bar_index + horizontalLabelOffsetBars
-                float fibLabelY = f_horizontal_label_y(levelPrice)
-                if na(fibLabel)
-                    fibLabel := label.new(fibLabelX, fibLabelY, fibTag,
-                         xloc = xloc.bar_index, style = label.style_none,
-                         color = color.new(accentColor, 100), textcolor = accentColor,
-                         textalign = text.align_right, size = f_label_size(horizontalLabelTextSize))
-                    array.set(fibLabels, i, fibLabel)
-                else
-                    label.set_xy(fibLabel, fibLabelX, fibLabelY)
-                    label.set_text(fibLabel, fibTag)
-                    label.set_color(fibLabel, color.new(accentColor, 100))
-                    label.set_textcolor(fibLabel, accentColor)
-                    label.set_textalign(fibLabel, text.align_right)
-                    label.set_size(fibLabel, f_label_size(horizontalLabelTextSize))
-            else
-                if not na(fibLabel)
-                    label.delete(fibLabel)
-                    array.set(fibLabels, i, na)
-        else
-            if not na(fibLine)
-                line.delete(fibLine)
-                array.set(fibLines, i, na)
-            if not na(fibLabel)
-                label.delete(fibLabel)
-                array.set(fibLabels, i, na)
+    int fixedFibTagX = bar_index + horizontalLabelOffsetBars
+    bool fibTagsEnabled = indicatorEnabled and showLiveLevelTags and fibReady
+    fibR1Tag := f_sync_fixed_tag(fibR1Tag, fibTagsEnabled and showFibRetracements, fixedFibTagX, fibR1, f_level_tag("FIB " + str.tostring(fibRetrace1, "#.###"), fibR1), accentColor)
+    fibR2Tag := f_sync_fixed_tag(fibR2Tag, fibTagsEnabled and showFibRetracements, fixedFibTagX, fibR2, f_level_tag("FIB " + str.tostring(fibRetrace2, "#.###"), fibR2), accentColor)
+    fibR3Tag := f_sync_fixed_tag(fibR3Tag, fibTagsEnabled and showFibRetracements, fixedFibTagX, fibR3, f_level_tag("FIB " + str.tostring(fibRetrace3, "#.###"), fibR3), accentColor)
+    fibUp1Tag := f_sync_fixed_tag(fibUp1Tag, fibTagsEnabled and showFibExtensions, fixedFibTagX, fibUp1, f_level_tag("FIB " + str.tostring(1.0 + fibProjection1, "#.###"), fibUp1), accentColor)
+    fibUp2Tag := f_sync_fixed_tag(fibUp2Tag, fibTagsEnabled and showFibExtensions, fixedFibTagX, fibUp2, f_level_tag("FIB " + str.tostring(1.0 + fibProjection2, "#.###"), fibUp2), accentColor)
+    fibUp3Tag := f_sync_fixed_tag(fibUp3Tag, fibTagsEnabled and showFibExtensions, fixedFibTagX, fibUp3, f_level_tag("FIB " + str.tostring(1.0 + fibProjection3, "#.###"), fibUp3), accentColor)
+    fibDown1Tag := f_sync_fixed_tag(fibDown1Tag, fibTagsEnabled and showFibExtensions, fixedFibTagX, fibDown1, f_level_tag("FIB " + str.tostring(-fibProjection1, "#.###"), fibDown1), accentColor)
+    fibDown2Tag := f_sync_fixed_tag(fibDown2Tag, fibTagsEnabled and showFibExtensions, fixedFibTagX, fibDown2, f_level_tag("FIB " + str.tostring(-fibProjection2, "#.###"), fibDown2), accentColor)
+    fibDown3Tag := f_sync_fixed_tag(fibDown3Tag, fibTagsEnabled and showFibExtensions, fixedFibTagX, fibDown3, f_level_tag("FIB " + str.tostring(-fibProjection3, "#.###"), fibDown3), accentColor)
 
 var box[] clusterBoxes = array.new_box()
 var label[] clusterLabels = array.new_label()
@@ -1110,41 +1351,43 @@ if barstate.islast
         float[] sourcePrices = array.new_float()
         string[] sourceNames = array.new_string()
         float[] sourceWeights = array.new_float()
+        int[] sourceFamilies = array.new_int()
+        int fibFamily = fibAnchor == "Overnight" ? 2 : fibAnchor == "Previous Day" or fibAnchor == "Previous Week" ? 0 : 1
 
-        f_push_level(sourcePrices, sourceNames, sourceWeights, clusterReferences and showPreviousDay, previousDayHigh, "PDH", 2.20)
-        f_push_level(sourcePrices, sourceNames, sourceWeights, clusterReferences and showPreviousDay, previousDayLow, "PDL", 2.20)
-        f_push_level(sourcePrices, sourceNames, sourceWeights, clusterReferences and showPreviousWeek, previousWeekHigh, "PWH", 2.40)
-        f_push_level(sourcePrices, sourceNames, sourceWeights, clusterReferences and showPreviousWeek, previousWeekLow, "PWL", 2.40)
+        f_push_level(sourcePrices, sourceNames, sourceWeights, sourceFamilies, clusterReferences and showPreviousDay, previousDayHigh, "PDH", 2.20, 0)
+        f_push_level(sourcePrices, sourceNames, sourceWeights, sourceFamilies, clusterReferences and showPreviousDay, previousDayLow, "PDL", 2.20, 0)
+        f_push_level(sourcePrices, sourceNames, sourceWeights, sourceFamilies, clusterReferences and showPreviousWeek, previousWeekHigh, "PWH", 2.40, 0)
+        f_push_level(sourcePrices, sourceNames, sourceWeights, sourceFamilies, clusterReferences and showPreviousWeek, previousWeekLow, "PWL", 2.40, 0)
 
-        f_push_level(sourcePrices, sourceNames, sourceWeights, clusterSessions and showOR and inRTH and orReadyForState, orHigh, "ORH", 1.70)
-        f_push_level(sourcePrices, sourceNames, sourceWeights, clusterSessions and showOR and inRTH and orReadyForState, orLow, "ORL", 1.70)
-        f_push_level(sourcePrices, sourceNames, sourceWeights, clusterSessions and showIB and inRTH and ibReadyForState, ibHigh, "IBH", 1.90)
-        f_push_level(sourcePrices, sourceNames, sourceWeights, clusterSessions and showIB and inRTH and ibReadyForState, ibLow, "IBL", 1.90)
-        f_push_level(sourcePrices, sourceNames, sourceWeights, clusterSessions and showOvernight and not inOvernight, overnightHigh, "ONH", 1.45)
-        f_push_level(sourcePrices, sourceNames, sourceWeights, clusterSessions and showOvernight and not inOvernight, overnightLow, "ONL", 1.45)
-        f_push_level(sourcePrices, sourceNames, sourceWeights, clusterSessions and showSessionOpens and inRTH, rthOpen, "RTH Open", 1.15)
-        f_push_level(sourcePrices, sourceNames, sourceWeights, clusterSessions and showSessionOpens and inFutures, futuresOpen, "Session Open", 1.15)
+        f_push_level(sourcePrices, sourceNames, sourceWeights, sourceFamilies, clusterSessions and showOR and inRTH and orReadyForState, orHigh, "ORH", 1.70, 1)
+        f_push_level(sourcePrices, sourceNames, sourceWeights, sourceFamilies, clusterSessions and showOR and inRTH and orReadyForState, orLow, "ORL", 1.70, 1)
+        f_push_level(sourcePrices, sourceNames, sourceWeights, sourceFamilies, clusterSessions and showIB and inRTH and ibReadyForState, ibHigh, "IBH", 1.90, 1)
+        f_push_level(sourcePrices, sourceNames, sourceWeights, sourceFamilies, clusterSessions and showIB and inRTH and ibReadyForState, ibLow, "IBL", 1.90, 1)
+        f_push_level(sourcePrices, sourceNames, sourceWeights, sourceFamilies, clusterSessions and showOvernight and overnightConfirmed, overnightHigh, "ONH", 1.45, 2)
+        f_push_level(sourcePrices, sourceNames, sourceWeights, sourceFamilies, clusterSessions and showOvernight and overnightConfirmed, overnightLow, "ONL", 1.45, 2)
+        f_push_level(sourcePrices, sourceNames, sourceWeights, sourceFamilies, clusterSessions and showSessionOpens and inRTH, rthOpen, "RTH Open", 1.15, 1)
+        f_push_level(sourcePrices, sourceNames, sourceWeights, sourceFamilies, clusterSessions and showSessionOpens and inFutures, futuresOpen, "Session Open", 1.15, 2)
 
-        f_push_level(sourcePrices, sourceNames, sourceWeights, clusterVWAP and vwapVisible, customVWAP, "VWAP", 1.35)
-        f_push_level(sourcePrices, sourceNames, sourceWeights, clusterVWAP and vwapVisible and showBand1, vwapUpper1, "VWAP +1", 1.10)
-        f_push_level(sourcePrices, sourceNames, sourceWeights, clusterVWAP and vwapVisible and showBand1, vwapLower1, "VWAP −1", 1.10)
-        f_push_level(sourcePrices, sourceNames, sourceWeights, clusterVWAP and vwapVisible and showBand2, vwapUpper2, "VWAP +2", 0.95)
-        f_push_level(sourcePrices, sourceNames, sourceWeights, clusterVWAP and vwapVisible and showBand2, vwapLower2, "VWAP −2", 0.95)
-        f_push_level(sourcePrices, sourceNames, sourceWeights, clusterVWAP and vwapVisible and showBand3, vwapUpper3, "VWAP +3", 0.80)
-        f_push_level(sourcePrices, sourceNames, sourceWeights, clusterVWAP and vwapVisible and showBand3, vwapLower3, "VWAP −3", 0.80)
+        f_push_level(sourcePrices, sourceNames, sourceWeights, sourceFamilies, clusterVWAP and vwapVisible, customVWAP, "VWAP", 1.35, 3)
+        f_push_level(sourcePrices, sourceNames, sourceWeights, sourceFamilies, clusterVWAP and vwapVisible and showBand1, vwapUpper1, "VWAP +1", 1.10, 3)
+        f_push_level(sourcePrices, sourceNames, sourceWeights, sourceFamilies, clusterVWAP and vwapVisible and showBand1, vwapLower1, "VWAP −1", 1.10, 3)
+        f_push_level(sourcePrices, sourceNames, sourceWeights, sourceFamilies, clusterVWAP and vwapVisible and showBand2, vwapUpper2, "VWAP +2", 0.95, 3)
+        f_push_level(sourcePrices, sourceNames, sourceWeights, sourceFamilies, clusterVWAP and vwapVisible and showBand2, vwapLower2, "VWAP −2", 0.95, 3)
+        f_push_level(sourcePrices, sourceNames, sourceWeights, sourceFamilies, clusterVWAP and vwapVisible and showBand3, vwapUpper3, "VWAP +3", 0.80, 3)
+        f_push_level(sourcePrices, sourceNames, sourceWeights, sourceFamilies, clusterVWAP and vwapVisible and showBand3, vwapLower3, "VWAP −3", 0.80, 3)
 
-        f_push_level(sourcePrices, sourceNames, sourceWeights, clusterFib and fibReady and showFibRetracements, fibR1, "Fib " + str.tostring(fibRetrace1, "#.###"), 0.70)
-        f_push_level(sourcePrices, sourceNames, sourceWeights, clusterFib and fibReady and showFibRetracements, fibR2, "Fib " + str.tostring(fibRetrace2, "#.###"), 0.75)
-        f_push_level(sourcePrices, sourceNames, sourceWeights, clusterFib and fibReady and showFibRetracements, fibR3, "Fib " + str.tostring(fibRetrace3, "#.###"), 0.70)
-        f_push_level(sourcePrices, sourceNames, sourceWeights, clusterFib and fibReady and showFibExtensions, fibUp1, "Fib " + str.tostring(1.0 + fibProjection1, "#.###"), 0.75)
-        f_push_level(sourcePrices, sourceNames, sourceWeights, clusterFib and fibReady and showFibExtensions, fibUp2, "Fib " + str.tostring(1.0 + fibProjection2, "#.###"), 0.75)
-        f_push_level(sourcePrices, sourceNames, sourceWeights, clusterFib and fibReady and showFibExtensions, fibUp3, "Fib " + str.tostring(1.0 + fibProjection3, "#.###"), 0.75)
-        f_push_level(sourcePrices, sourceNames, sourceWeights, clusterFib and fibReady and showFibExtensions, fibDown1, "Fib " + str.tostring(-fibProjection1, "#.###"), 0.75)
-        f_push_level(sourcePrices, sourceNames, sourceWeights, clusterFib and fibReady and showFibExtensions, fibDown2, "Fib " + str.tostring(-fibProjection2, "#.###"), 0.75)
-        f_push_level(sourcePrices, sourceNames, sourceWeights, clusterFib and fibReady and showFibExtensions, fibDown3, "Fib " + str.tostring(-fibProjection3, "#.###"), 0.75)
+        f_push_level(sourcePrices, sourceNames, sourceWeights, sourceFamilies, clusterFib and fibReady and showFibRetracements, fibR1, "Fib " + str.tostring(fibRetrace1, "#.###"), 0.70, fibFamily)
+        f_push_level(sourcePrices, sourceNames, sourceWeights, sourceFamilies, clusterFib and fibReady and showFibRetracements, fibR2, "Fib " + str.tostring(fibRetrace2, "#.###"), 0.75, fibFamily)
+        f_push_level(sourcePrices, sourceNames, sourceWeights, sourceFamilies, clusterFib and fibReady and showFibRetracements, fibR3, "Fib " + str.tostring(fibRetrace3, "#.###"), 0.70, fibFamily)
+        f_push_level(sourcePrices, sourceNames, sourceWeights, sourceFamilies, clusterFib and fibReady and showFibExtensions, fibUp1, "Fib " + str.tostring(1.0 + fibProjection1, "#.###"), 0.75, fibFamily)
+        f_push_level(sourcePrices, sourceNames, sourceWeights, sourceFamilies, clusterFib and fibReady and showFibExtensions, fibUp2, "Fib " + str.tostring(1.0 + fibProjection2, "#.###"), 0.75, fibFamily)
+        f_push_level(sourcePrices, sourceNames, sourceWeights, sourceFamilies, clusterFib and fibReady and showFibExtensions, fibUp3, "Fib " + str.tostring(1.0 + fibProjection3, "#.###"), 0.75, fibFamily)
+        f_push_level(sourcePrices, sourceNames, sourceWeights, sourceFamilies, clusterFib and fibReady and showFibExtensions, fibDown1, "Fib " + str.tostring(-fibProjection1, "#.###"), 0.75, fibFamily)
+        f_push_level(sourcePrices, sourceNames, sourceWeights, sourceFamilies, clusterFib and fibReady and showFibExtensions, fibDown2, "Fib " + str.tostring(-fibProjection2, "#.###"), 0.75, fibFamily)
+        f_push_level(sourcePrices, sourceNames, sourceWeights, sourceFamilies, clusterFib and fibReady and showFibExtensions, fibDown3, "Fib " + str.tostring(-fibProjection3, "#.###"), 0.75, fibFamily)
 
         int sourceCount = array.size(sourcePrices)
-        if sourceCount >= clusterMinimum
+        if sourceCount >= clusterMinimum and (clusterToleranceMode != "ATR" or not na(clusterATR))
             int[] sortedIndices = array.sort_indices(sourcePrices, order.ascending)
             float tolerance = clusterToleranceMode == "ATR" ? nz(clusterATR) * clusterAtrFactor : clusterTicks * syminfo.mintick
             tolerance := math.max(tolerance, syminfo.mintick)
@@ -1156,58 +1399,54 @@ if barstate.islast
             int[] clusterCounts = array.new_int()
             string[] clusterNameLists = array.new_string()
 
-            float workingWeightedSum = na
-            float workingWeight = na
             float workingLow = na
             float workingHigh = na
             int workingCount = 0
             string workingNames = ""
+            float[] familySum = array.new_float(4, 0.0)
+            float[] familyWeight = array.new_float(4, 0.0)
+            float[] familyCap = array.new_float(4, 0.0)
 
-            for sortedPosition = 0 to sourceCount - 1
-                int sourceIndex = array.get(sortedIndices, sortedPosition)
-                float sourcePrice = array.get(sourcePrices, sourceIndex)
-                float sourceWeight = array.get(sourceWeights, sourceIndex)
-                string sourceName = array.get(sourceNames, sourceIndex)
-
-                if workingCount == 0
-                    workingWeightedSum := sourcePrice * sourceWeight
-                    workingWeight := sourceWeight
-                    workingLow := sourcePrice
-                    workingHigh := sourcePrice
-                    workingCount := 1
-                    workingNames := sourceName
-                else
-                    float workingCenter = workingWeightedSum / workingWeight
-                    if math.abs(sourcePrice - workingCenter) <= tolerance
-                        workingWeightedSum += sourcePrice * sourceWeight
-                        workingWeight += sourceWeight
-                        workingLow := math.min(workingLow, sourcePrice)
-                        workingHigh := math.max(workingHigh, sourcePrice)
-                        workingCount += 1
-                        workingNames := f_append_name(workingNames, sourceName, workingCount)
-                    else
-                        if workingCount >= clusterMinimum
-                            array.push(clusterCenters, workingWeightedSum / workingWeight)
-                            array.push(clusterLows, workingLow)
-                            array.push(clusterHighs, workingHigh)
-                            array.push(clusterScores, workingWeight + workingCount * 0.25)
-                            array.push(clusterCounts, workingCount)
-                            array.push(clusterNameLists, workingNames)
-
-                        workingWeightedSum := sourcePrice * sourceWeight
-                        workingWeight := sourceWeight
-                        workingLow := sourcePrice
-                        workingHigh := sourcePrice
-                        workingCount := 1
-                        workingNames := sourceName
-
-            if workingCount >= clusterMinimum
-                array.push(clusterCenters, workingWeightedSum / workingWeight)
-                array.push(clusterLows, workingLow)
-                array.push(clusterHighs, workingHigh)
-                array.push(clusterScores, workingWeight + workingCount * 0.25)
-                array.push(clusterCounts, workingCount)
-                array.push(clusterNameLists, workingNames)
+            for sortedPosition = 0 to sourceCount
+                bool flush = sortedPosition == sourceCount
+                int sourceIndex = flush ? 0 : array.get(sortedIndices, sortedPosition)
+                float sourcePrice = flush ? na : array.get(sourcePrices, sourceIndex)
+                bool startNext = not flush and workingCount > 0 and sourcePrice - workingLow > tolerance
+                if (flush or startNext) and workingCount > 0
+                    float cappedWeight = 0.0
+                    float cappedCenter = 0.0
+                    int familyCount = 0
+                    for family = 0 to 3
+                        float fw = array.get(familyWeight, family)
+                        if fw > 0
+                            float cap = array.get(familyCap, family)
+                            cappedWeight += cap
+                            cappedCenter += cap * array.get(familySum, family) / fw
+                            familyCount += 1
+                    if workingCount >= clusterMinimum and familyCount >= clusterMinimumFamilies and cappedWeight > 0
+                        array.push(clusterCenters, cappedCenter / cappedWeight)
+                        array.push(clusterLows, workingLow)
+                        array.push(clusterHighs, workingHigh)
+                        array.push(clusterScores, cappedWeight + familyCount * 0.25)
+                        array.push(clusterCounts, workingCount)
+                        array.push(clusterNameLists, workingNames)
+                    workingCount := 0
+                    workingNames := ""
+                    array.fill(familySum, 0.0)
+                    array.fill(familyWeight, 0.0)
+                    array.fill(familyCap, 0.0)
+                if not flush
+                    int family = array.get(sourceFamilies, sourceIndex)
+                    float weight = array.get(sourceWeights, sourceIndex)
+                    string name = array.get(sourceNames, sourceIndex)
+                    workingLow := workingCount == 0 ? sourcePrice : math.min(workingLow, sourcePrice)
+                    workingHigh := workingCount == 0 ? sourcePrice : math.max(workingHigh, sourcePrice)
+                    workingCount += 1
+                    if showClusterNames
+                        workingNames := f_append_name(workingNames, name, workingCount)
+                    array.set(familySum, family, array.get(familySum, family) + sourcePrice * weight)
+                    array.set(familyWeight, family, array.get(familyWeight, family) + weight)
+                    array.set(familyCap, family, math.max(array.get(familyCap, family), weight))
 
             int clusterCount = array.size(clusterCenters)
             if clusterCount > 0
@@ -1279,7 +1518,7 @@ if barstate.islast
         label.delete(array.pop(clusterLabels))
 
 var table hud = table.new(
-     position.top_right, 2, 7,
+     position.top_right, 2, a8Details ? 7 : 5,
      bgcolor = color.new(panelColor, 10),
      frame_color = color.new(borderColor, 35), frame_width = 1,
      border_color = color.new(borderColor, 72), border_width = 1)
@@ -1295,32 +1534,37 @@ if barstate.islast
     int freshnessThresholdMs = math.max(int(timeframe.in_seconds() * 3000.0), 15 * 60 * 1000)
     bool dataStale = timenow > time_close and timenow - time_close > freshnessThresholdMs
     string dataState = barstate.isrealtime ? "LIVE" : dataStale ? "STALE / CLOSED" : "CONFIRMED"
-    string orText = not na(orHigh) and not na(orLow) ? str.tostring(orHigh - orLow, format.mintick) : "—"
-    string ibText = not na(ibHigh) and not na(ibLow) ? str.tostring(ibHigh - ibLow, format.mintick) : "—"
+    string orText = orReadyForState ? str.tostring(orHigh - orLow, format.mintick) : inOR and orCoverage ? str.tostring(orHigh - orLow, format.mintick) + " (dev)" : "—"
+    string ibText = ibReadyForState ? str.tostring(ibHigh - ibLow, format.mintick) : inIB and ibCoverage ? str.tostring(ibHigh - ibLow, format.mintick) + " (dev)" : "—"
     string vwapText = not na(customVWAP) ? str.tostring(customVWAP, format.mintick) : "—"
     string vwapLabel = "VWAP " + (vwapAnchor == "Full Futures Session" ? "SESSION" : str.upper(vwapAnchor))
     string lastStateText = lastEventName == "None" ? "Waiting" : lastEventName + " · " + lastEventState
-    string dataDetail = timeframeWarning ? "USE ≤30M" : nonFuturesSymbol ? "NON-FUTURES" : dataState
-    color dataDetailColor = timeframeWarning or nonFuturesSymbol or dataStale ? warningColor : barstate.isrealtime ? informationColor : neutralColor
+    bool coverageWarning = not rthConfigValid or (inRTH and not rthCoverage) or (vwapInAnchor and not anchorValid) or (inRTH and not inOR and not orComplete) or (inRTH and not inIB and not ibComplete)
+    string dataDetail = timeframeWarning ? "USE ≤30M" : nonFuturesSymbol ? "NON-FUTURES" : coverageWarning ? "INCOMPLETE" : dataState
+    color dataDetailColor = timeframeWarning or nonFuturesSymbol or dataStale or coverageWarning ? warningColor : barstate.isrealtime ? informationColor : neutralColor
 
     color panel = showHUD and indicatorEnabled ? color.new(panelColor, 10) : color.new(panelColor, 100)
     color alternate = showHUD and indicatorEnabled ? color.new(panelColor, 4) : color.new(panelColor, 100)
     color visibleText = showHUD and indicatorEnabled ? textColor : color.new(textColor, 100)
     color mutedText = showHUD and indicatorEnabled ? neutralColor : color.new(neutralColor, 100)
+    table.set_bgcolor(hud, panel)
+    table.set_frame_color(hud, showHUD and indicatorEnabled ? color.new(borderColor, 35) : color.new(panelColor, 100))
+    table.set_border_color(hud, showHUD and indicatorEnabled ? color.new(borderColor, 72) : color.new(panelColor, 100))
 
-    table.cell(hud, 0, 0, "Meridian -- Futures Levels", bgcolor = showHUD and indicatorEnabled ? color.new(accentColor, 18) : color.new(accentColor, 100), text_color = visibleText, text_size = f_label_size(hudTextSize), text_halign = text.align_left)
-    table.cell(hud, 0, 1, "Session", bgcolor = panel, text_color = mutedText, text_size = f_label_size(hudTextSize), text_halign = text.align_left)
-    table.cell(hud, 1, 1, activeSession, bgcolor = panel, text_color = showHUD and indicatorEnabled ? activeSessionColor : color.new(activeSessionColor, 100), text_size = f_label_size(hudTextSize), text_halign = text.align_right)
-    table.cell(hud, 0, 2, "OR", bgcolor = alternate, text_color = mutedText, text_size = f_label_size(hudTextSize), text_halign = text.align_left)
-    table.cell(hud, 1, 2, orText, bgcolor = alternate, text_color = visibleText, text_size = f_label_size(hudTextSize), text_halign = text.align_right)
-    table.cell(hud, 0, 3, "IB", bgcolor = panel, text_color = mutedText, text_size = f_label_size(hudTextSize), text_halign = text.align_left)
-    table.cell(hud, 1, 3, ibText, bgcolor = panel, text_color = visibleText, text_size = f_label_size(hudTextSize), text_halign = text.align_right)
-    table.cell(hud, 0, 4, vwapLabel, bgcolor = alternate, text_color = mutedText, text_size = f_label_size(hudTextSize), text_halign = text.align_left)
-    table.cell(hud, 1, 4, vwapText, bgcolor = alternate, text_color = showHUD and indicatorEnabled ? vwapColor : color.new(vwapColor, 100), text_size = f_label_size(hudTextSize), text_halign = text.align_right)
-    table.cell(hud, 0, 5, "State", bgcolor = panel, text_color = mutedText, text_size = f_label_size(hudTextSize), text_halign = text.align_left)
-    table.cell(hud, 1, 5, lastStateText, bgcolor = panel, text_color = visibleText, text_size = f_label_size(hudTextSize), text_halign = text.align_right)
-    table.cell(hud, 0, 6, "Data", bgcolor = alternate, text_color = mutedText, text_size = f_label_size(hudTextSize), text_halign = text.align_left)
-    table.cell(hud, 1, 6, dataDetail, bgcolor = alternate, text_color = showHUD and indicatorEnabled ? dataDetailColor : color.new(dataDetailColor, 100), text_size = f_label_size(hudTextSize), text_halign = text.align_right)
+    table.cell(hud, 0, 0, "Futures Levels", bgcolor = showHUD and indicatorEnabled ? color.new(accentColor, 18) : color.new(accentColor, 100), text_color = visibleText, text_size = f_label_size(hudTextSize), text_halign = text.align_left)
+    table.cell(hud, 0, 1, "Opening range", bgcolor = alternate, text_color = mutedText, text_size = f_label_size(hudTextSize), text_halign = text.align_left)
+    table.cell(hud, 1, 1, orText, bgcolor = alternate, text_color = visibleText, text_size = f_label_size(hudTextSize), text_halign = text.align_right)
+    table.cell(hud, 0, 2, "Initial balance", bgcolor = panel, text_color = mutedText, text_size = f_label_size(hudTextSize), text_halign = text.align_left)
+    table.cell(hud, 1, 2, ibText, bgcolor = panel, text_color = visibleText, text_size = f_label_size(hudTextSize), text_halign = text.align_right)
+    table.cell(hud, 0, 3, vwapLabel, bgcolor = alternate, text_color = mutedText, text_size = f_label_size(hudTextSize), text_halign = text.align_left)
+    table.cell(hud, 1, 3, vwapText, bgcolor = alternate, text_color = showHUD and indicatorEnabled ? vwapColor : color.new(vwapColor, 100), text_size = f_label_size(hudTextSize), text_halign = text.align_right)
+    table.cell(hud, 0, 4, "Data", bgcolor = alternate, text_color = mutedText, text_size = f_label_size(hudTextSize), text_halign = text.align_left)
+    table.cell(hud, 1, 4, dataDetail, bgcolor = alternate, text_color = showHUD and indicatorEnabled ? dataDetailColor : color.new(dataDetailColor, 100), text_size = f_label_size(hudTextSize), text_halign = text.align_right)
+    if a8Details
+        table.cell(hud, 0, 5, "Session", bgcolor = panel, text_color = mutedText, text_size = f_label_size(hudTextSize), text_halign = text.align_left)
+        table.cell(hud, 1, 5, activeSession, bgcolor = panel, text_color = showHUD and indicatorEnabled ? activeSessionColor : color.new(activeSessionColor, 100), text_size = f_label_size(hudTextSize), text_halign = text.align_right)
+        table.cell(hud, 0, 6, "State", bgcolor = panel, text_color = mutedText, text_size = f_label_size(hudTextSize), text_halign = text.align_left)
+        table.cell(hud, 1, 6, lastStateText, bgcolor = panel, text_color = visibleText, text_size = f_label_size(hudTextSize), text_halign = text.align_right)
 
 alertcondition(stateAcceptedAbove, "Meridian — Level accepted above", "Meridian Futures Levels: price accepted above a tracked level.")
 alertcondition(stateAcceptedBelow, "Meridian — Level accepted below", "Meridian Futures Levels: price accepted below a tracked level.")

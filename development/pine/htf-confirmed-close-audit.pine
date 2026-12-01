@@ -1,0 +1,4 @@
+//@version=6
+indicator("Meridian - HTF Compatibility Audit", overlay = false)
+float dailyClose = request.security(syminfo.tickerid, "1D", close[1], lookahead = barmerge.lookahead_on)
+plot(dailyClose, "Confirmed Daily Close", color = color.aqua)

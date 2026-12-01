@@ -4,6 +4,8 @@
 
 ## The script will not compile
 
+For Vela-specific installation or compatibility issues, see [Vela integration](./vela.md). The checks below apply to TradingView.
+
 - Confirm the entire file was copied, including `//@version=6`.
 - Paste into a new blank indicator, not into an existing strategy.
 - For Options Context, confirm TradingView can resolve `TradingView/ta/12`.

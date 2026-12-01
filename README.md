@@ -1,128 +1,93 @@
-<p align="center">
-  <img src="./assets/vaelorn-research-banner.png" alt="Vaelorn Research" width="100%">
-</p>
-
-<h1 align="center">Meridian Indicators by Vaelorn Research</h1>
+# Meridian Indicators
 
 <p align="center">
-  Open-source TradingView indicators for structured intraday analysis of liquid options underlyings and US index futures.
+  <img src="./assets/meridian-banner.png" alt="Meridian Indicators by Vaelorn Labs" width="100%">
 </p>
 
-<p align="center">
-  <img alt="Pine Script v6" src="https://img.shields.io/badge/Pine%20Script-v6-8B5CF6?style=flat-square">
-  <img alt="TradingView" src="https://img.shields.io/badge/Platform-TradingView-131722?style=flat-square&logo=tradingview">
-  <img alt="Release 0.2.0" src="https://img.shields.io/badge/Release-v0.2.0-8B5CF6?style=flat-square">
-  <img alt="MPL 2.0" src="https://img.shields.io/badge/License-MPL--2.0-22C55E?style=flat-square">
-</p>
+`meridian-indicators` is an open-source collection of technical analysis indicators for futures, US equities and options trading, created by Vaelorn Labs, the software development arm of Vaelorn Research, an independent market information and research organization.
 
-<p align="center">
-  <a href="https://discord.gg/greFd258NP"><img alt="Join Meridian Desk" src="https://img.shields.io/badge/Join%20the%20Community-Meridian%20Desk-5865F2?style=for-the-badge&logo=discord&logoColor=white"></a>
-</p>
-
-## Start here
-
-Vaelorn Research's Meridian separates market analysis into focused tools instead of combining every concept into one chart script.
-
-1. Choose an indicator from the catalog below.
-2. Open its source file and copy the complete Pine Script.
-3. In TradingView, open **Pine Editor**, paste the source into a blank indicator, save it, and select **Add to chart**.
-
-New to TradingView scripts? Read [Getting started](./docs/getting-started.md). Technical users can start with the [architecture](./docs/architecture.md), [design standard](./docs/design-system.md) and [data-integrity model](./docs/data-integrity.md).
+The indicators help traders identify important price levels, understand market conditions and study potential trade setups. No coding knowledge is required to use the Pine Script indicators.
 
 ## Indicator catalog
 
-| Indicator | Status | Source | Documentation |
-|---|---|---|---|
-| **Options Levels** | Stable | [script](./src/options/meridian-options-levels.pine) | [docs](./docs/indicators/options-levels.md) |
-| **Options Context** | Stable | [script](./src/options/meridian-options-context.pine) | [docs](./docs/indicators/options-context.md) |
-| **Futures Levels** | Stable | [script](./src/futures/meridian-futures-levels.pine) | [docs](./docs/indicators/futures-levels.md) |
-| **Futures Context** | Stable | [script](./src/futures/meridian-futures-context.pine) | [docs](./docs/indicators/futures-context.md) |
-| **Futures Profile** | Preview | [script](./src/futures/meridian-futures-profile.pine) | [docs](./docs/indicators/futures-profile.md) |
-| **Futures Setups** | Beta | [daily script](./src/futures/meridian-futures-setups.pine) · [research script](./src/futures/meridian-futures-setups-research.pine) | [docs](./docs/indicators/futures-setups.md) |
+| Indicator | Description | Pine Script | TypeScript (Vela SDK) | Guide |
+|---|---|---|---|---|
+| **Futures Levels** | Session levels, VWAP and key price references. | [Source](./src/futures/meridian-futures-levels.pine) | [Preview](./src/typescript/futures/meridian-futures-levels.ts) | [Guide](./docs/indicators/futures-levels.md) |
+| **Futures Context** | Trend, participation and volatility. | [Source](./src/futures/meridian-futures-context.pine) | — | [Guide](./docs/indicators/futures-context.md) |
+| **Futures Profile** | Market profile, value area and auction structure. | [Source](./src/futures/meridian-futures-profile.pine) | — | [Guide](./docs/indicators/futures-profile.md) |
+| **Futures Setups** | Experimental qualified trade hypotheses and risk levels. | [Source](./src/futures/meridian-futures-setups.pine) | — | [Guide](./docs/indicators/futures-setups.md) |
+| **Options Levels** | Support and resistance on the underlying asset. | [Source](./src/options/meridian-options-levels.pine) | [Preview](./src/typescript/options/meridian-options-levels.ts) | [Guide](./docs/indicators/options-levels.md) |
+| **Options Context** | Directional context and momentum on the underlying asset. | [Source](./src/options/meridian-options-context.pine) | — | [Guide](./docs/indicators/options-context.md) |
 
-**Status meanings:** Stable scripts are the recommended public builds. Preview scripts are usable but still undergoing calculation/interface refinement. Beta scripts require active validation and can change materially between versions.
+Options indicators are applied to the underlying stock or ETF (such as SPY), not the individual option contract.
 
-The machine-readable [manifest](./manifest.json) records current versions, source paths and status.
+The Pine editions are the public trading-chart scripts. They remain previews, with Futures Setups experimental. TypeScript links are partial SDK development previews, not scripts for the hosted Vela Pine editor.
 
-## Screenshots
+## Getting started
+
+Choose an indicator from the catalog and follow the instructions for your charting platform.
+
+<details>
+<summary><b>TradingView</b></summary>
+
+1. Open the indicator’s Pine Script source and select **Raw** on GitHub.
+2. Copy the entire script.
+3. Open a chart on [TradingView](https://www.tradingview.com/).
+4. Open **Pine Editor**, create a blank indicator and paste the script.
+5. Save and select **Add to chart**.
+
+See the [TradingView guide](./docs/getting-started.md) for chart settings and alerts.
+
+</details>
+
+<details>
+<summary><b>Vela Charts</b></summary>
+
+1. Open the indicator’s Pine Script source and select **Raw**.
+2. Copy the entire script.
+3. Open [Vela Charts](https://vela.luxalgo.com/) and sign in.
+4. Open the **Pine editor** from the right-hand panel, create a new script and paste the source.
+5. Select **Run** and check that the indicator displays correctly.
+
+Pine compatibility varies by indicator. Native TypeScript previews require a Vela SDK application; see the [Vela integration guide](./docs/vela.md).
+
+</details>
+
+The experimental [Setups Research build](./development/pine/meridian-futures-setups-research.pine) is maintained for development and validation, not ordinary trading.
+
+## Gallery
+
+Screenshots show earlier builds until the new visual edition is validated and captured.
 
 <table>
   <tr>
-    <td width="50%" valign="top"><a href="./docs/indicators/options-levels.md"><img src="./assets/screenshots/options-levels.png" alt="Meridian Options Levels"></a><br><b>Options Levels</b><br>SPY-focused reaction zones and session references.</td>
-    <td width="50%" valign="top"><a href="./docs/indicators/options-context.md"><img src="./assets/screenshots/options-context.png" alt="Meridian Options Context"></a><br><b>Options Context</b><br>Directional context, confidence, participation and confirmed HTF state.</td>
+    <td width="50%" align="center"><a href="./docs/indicators/futures-levels.md"><img src="./assets/screenshots/futures-levels.png" alt="Futures Levels on TradingView" width="100%"></a><br><sub><b>Futures Levels</b> · TradingView</sub></td>
+    <td width="50%" align="center"><a href="./docs/indicators/futures-context.md"><img src="./assets/screenshots/futures-context.png" alt="Futures Context on TradingView" width="100%"></a><br><sub><b>Futures Context</b> · TradingView</sub></td>
   </tr>
   <tr>
-    <td width="50%" valign="top"><a href="./docs/indicators/futures-levels.md"><img src="./assets/screenshots/futures-levels.png" alt="Meridian Futures Levels"></a><br><b>Futures Levels</b><br>Session structure, VWAP, OR, IB and confluence.</td>
-    <td width="50%" valign="top"><a href="./docs/indicators/futures-context.md"><img src="./assets/screenshots/futures-context.png" alt="Meridian Futures Context"></a><br><b>Futures Context</b><br>Participation, volatility, trend quality and intermarket regime.</td>
+    <td width="50%" align="center"><a href="./docs/indicators/futures-profile.md"><img src="./assets/screenshots/futures-profile.png" alt="Futures Profile on TradingView" width="100%"></a><br><sub><b>Futures Profile</b> · TradingView</sub></td>
+    <td width="50%" align="center"><a href="./docs/indicators/futures-setups.md"><img src="./assets/screenshots/futures-setups.png" alt="Futures Setups on TradingView" width="100%"></a><br><sub><b>Futures Setups</b> · TradingView</sub></td>
   </tr>
   <tr>
-    <td width="50%" valign="top"><a href="./docs/indicators/futures-profile.md"><img src="./assets/screenshots/futures-profile.png" alt="Meridian Futures Profile"></a><br><b>Futures Profile</b><br>TPO value, IB quality and auction-state interpretation.</td>
-    <td width="50%" valign="top"><a href="./docs/indicators/futures-setups.md"><img src="./assets/screenshots/futures-setups.png" alt="Meridian Futures Setups"></a><br><b>Futures Setups</b><br>Beta multi-timeframe qualification and trade-hypothesis geometry.</td>
+    <td width="50%" align="center"><a href="./docs/indicators/options-levels.md"><img src="./assets/screenshots/options-levels.png" alt="Options Levels on Vela Charts" width="100%"></a><br><sub><b>Options Levels</b> · Vela Charts</sub></td>
+    <td width="50%" align="center"><a href="./docs/indicators/options-context.md"><img src="./assets/screenshots/options-context.png" alt="Options Context on Vela Charts" width="100%"></a><br><sub><b>Options Context</b> · Vela Charts</sub></td>
   </tr>
 </table>
 
-## Repository layout
+## Documentation
 
-```text
-meridian-indicators/
-├── src/
-│   ├── options/
-│   └── futures/
-├── docs/
-│   ├── indicators/
-│   ├── getting-started.md
-│   ├── architecture.md
-│   ├── design-system.md
-│   ├── data-integrity.md
-│   └── troubleshooting.md
-├── assets/
-├── tools/
-├── manifest.json
-├── CHANGELOG.md
-├── CONTRIBUTING.md
-├── SECURITY.md
-├── DISCLAIMER.md
-├── LICENSE
-└── README.md
-```
+- [Getting started](./docs/getting-started.md)
+- [Indicator guides](./docs/README.md)
+- [Vela integration](./docs/vela.md)
+- [Troubleshooting](./docs/troubleshooting.md)
+- [Data integrity](./docs/data-integrity.md)
 
-## Design principles
+For contributions, see [Contributing](./CONTRIBUTING.md). Report bugs and request features through [GitHub Issues](https://github.com/sukesan7/meridian-indicators/issues).
 
-- **Focused:** every script has one primary analytical responsibility.
-- **Consistent:** the catalog uses one semantic palette, line grammar, text scale and HUD design.
-- **Explainable:** scores and labels are based on documented rules.
-- **Session-aware:** intraday calculations use explicit session identities rather than assuming missing bars exist.
-- **Confirmed where required:** persistent higher-timeframe evidence uses completed source data.
-- **Bounded:** drawings and historical state are capped to respect Pine limits.
-- **Composable:** scripts work independently while using compatible concepts and terminology.
-- **Private by default:** scripts contain no credentials and only send alert data after the user explicitly creates a TradingView alert.
+## License
 
-## Validation
+Licensed under the [Mozilla Public License 2.0 (MPL-2.0)](./LICENSE).
 
-Before opening a pull request run:
+## Disclaimer
 
-```bash
-python -m unittest discover -s tools -p "test_*.py"
-python tools/format_repo.py --check
-python tools/validate_repo.py
-```
-
-Static validation checks metadata, links, source hygiene, balanced delimiters and daily/research Setups parity. It does **not** replace compiling each script in TradingView or validating market behavior with Bar Replay and live data.
-
-## Contributing
-
-Read [CONTRIBUTING.md](./CONTRIBUTING.md) before submitting a change. Calculation changes should include a reproducible symbol, timeframe, session configuration, affected timestamp and expected behavior.
-
-## Community
-
-Meridian Desk is the public place for indicator usage, chart discussion, setup feedback and community support.
-
-<p align="center">
-  <a href="https://discord.gg/greFd258NP"><img alt="Meridian Desk Discord" src="https://img.shields.io/badge/Open-Meridian%20Desk-5865F2?style=for-the-badge&logo=discord&logoColor=white"></a>
-</p>
-
-Use [GitHub Issues](https://github.com/sukesan7/meridian-indicators/issues) for reproducible bugs and focused feature requests.
-
-## License and risk notice
-
-Source code is licensed under the [Mozilla Public License 2.0](./LICENSE). See [DISCLAIMER.md](./DISCLAIMER.md) for the trading and market-data notice. Meridian Indicators is independent and is not affiliated with or endorsed by TradingView.
+Meridian Indicators is an independent open-source project by Vaelorn Labs. The indicators are provided for informational, educational and research purposes only and do not constitute financial or investment advice. Trading involves risk. This project is not affiliated with or endorsed by TradingView or LuxAlgo. See the [full disclaimer](./DISCLAIMER.md).

@@ -1,6 +1,6 @@
 //@version=6
 // SPDX-License-Identifier: MPL-2.0
-// Meridian — Options Levels · v0.3.0
+// Meridian — Options Levels · v0.4.0-preview
 
 indicator(
      title = "Meridian - Options Levels",
@@ -39,7 +39,7 @@ bool showDashboard = input.bool(true, "Show dashboard", group = GROUP_DISPLAY)
 string dashboardSizeInput = input.string("Small", "Dashboard text size", options = ["Tiny", "Small", "Normal"], group = GROUP_DISPLAY)
 int zoneBackBars = input.int(12, "Zone history bars", minval = 1, maxval = 250, group = GROUP_DISPLAY)
 int zoneForwardBars = input.int(40, "Zone projection bars", minval = 5, maxval = 250, group = GROUP_DISPLAY)
-bool showEdgeSignals = input.bool(true, "Show buy / sell edge zones", group = GROUP_DISPLAY)
+bool showEdgeSignals = input.bool(false, "Show buy / sell edge zones", group = GROUP_DISPLAY)
 float edgeSignalMinimumActionability = input.float(55.0, "Edge zone minimum actionability", minval = 0.0, maxval = 100.0, step = 1.0, group = GROUP_DISPLAY)
 float edgeSignalHeightPct = input.float(0.20, "Edge zone height (% of parent zone)", minval = 0.05, maxval = 0.50, step = 0.01, group = GROUP_DISPLAY)
 bool showOpeningRangeBox = input.bool(true, "Highlight opening-range window", group = GROUP_DISPLAY)
@@ -56,7 +56,8 @@ float dispersionMultiplier = input.float(1.25, "Cluster dispersion multiplier", 
 float actionabilityDecay = input.float(0.45, "Distance decay", minval = 0.05, maxval = 2.0, step = 0.05, group = GROUP_ENGINE)
 float switchMargin = input.float(10.0, "Zone switch margin", minval = 1.0, maxval = 30.0, step = 1.0, group = GROUP_ENGINE)
 float minimumZoneStrength = input.float(45.0, "Minimum zone strength", minval = 0.0, maxval = 100.0, step = 1.0, group = GROUP_ENGINE)
-int refreshBars = input.int(3, "Cluster refresh bars", minval = 1, maxval = 20, group = GROUP_ENGINE)
+int refreshBars = input.int(12, "Cluster refresh bars", minval = 1, maxval = 20, group = GROUP_ENGINE)
+int aZoneHistoryBars = input.int(150, "Historical zone reconstruction bars (0 = full)", minval = 0, maxval = 10000, group = GROUP_ENGINE, tooltip = "Bounds expensive zone construction on initial load; session and pivot history remain available. Reloads can change zone state because the reconstruction start moves. Use 0 for full-history research.")
 float approachingAtr = input.float(0.20, "Approaching distance (daily ATR)", minval = 0.02, maxval = 1.0, step = 0.01, group = GROUP_ENGINE)
 float rejectionDisplacementAtr = input.float(0.03, "Rejection displacement (daily ATR)", minval = 0.0, maxval = 0.25, step = 0.01, group = GROUP_ENGINE)
 float breakDisplacementAtr = input.float(0.04, "Break displacement (daily ATR)", minval = 0.0, maxval = 0.30, step = 0.01, group = GROUP_ENGINE)
@@ -92,6 +93,7 @@ int reactionLookback = input.int(120, "Reaction lookback bars", minval = 30, max
 int reactionWindow = input.int(6, "Reaction observation bars", minval = 2, maxval = 20, group = GROUP_REACTION)
 int touchCooldownBars = input.int(8, "Touch cooldown bars", minval = 2, maxval = 50, group = GROUP_REACTION)
 int maxReactionTouches = input.int(6, "Maximum historical touches scored", minval = 1, maxval = 12, group = GROUP_REACTION)
+int aReactionBudget = input.int(4, "Reaction scans per side (-1 = all; 0 = structural only)", minval = -1, maxval = 24, group = GROUP_REACTION, tooltip = "All structural candidates remain in the registry. Only shortlisted candidates receive historical reaction evidence; -1 restores full scoring for research.")
 int touchMinimumTicks = input.int(2, "Touch tolerance (ticks)", minval = 1, maxval = 50, group = GROUP_REACTION)
 float touchAtrFraction = input.float(0.025, "Touch tolerance (daily ATR)", minval = 0.005, maxval = 0.15, step = 0.005, group = GROUP_REACTION)
 
@@ -108,24 +110,28 @@ float eventMaxDistanceAtr = input.float(2.0, "Maximum AVWAP distance (daily ATR)
 
 bool showVwap = input.bool(true, "Show regular-session VWAP", group = GROUP_VWAP)
 float vwapSource = input.source(hlc3, "VWAP source", group = GROUP_VWAP)
-bool showVwapBand1 = input.bool(false, "Show +/-1 stdev band", group = GROUP_VWAP)
-bool showVwapBand2 = input.bool(false, "Show +/-2 stdev band", group = GROUP_VWAP)
+bool showVwapBand1 = input.bool(true, "Show +/-1 stdev band", group = GROUP_VWAP)
+bool showVwapBand2 = input.bool(true, "Show +/-2 stdev band", group = GROUP_VWAP)
+bool a8ShowWeekly = input.bool(true, "Show Weekly VWAP (RTH)", group = GROUP_VWAP)
+bool a8OpeningFive = input.bool(true, "Show first 5-minute opening range", group = GROUP_DISPLAY)
 float vwapBand1Multiplier = input.float(1.0, "Band 1 multiplier", minval = 0.1, step = 0.1, group = GROUP_VWAP)
 float vwapBand2Multiplier = input.float(2.0, "Band 2 multiplier", minval = 0.1, step = 0.1, group = GROUP_VWAP)
 bool showEmas = input.bool(false, "Show 9 / 21 EMA in Legacy / Debug", group = GROUP_VWAP)
 
 bool enableAlerts = input.bool(true, "Enable transition alerts", group = GROUP_ALERTS)
 
-color brandColor = input.color(#8B5CF6, "Brand / header", group = GROUP_THEME)
-color supportColor = input.color(#2DD4BF, "Support / bullish", group = GROUP_THEME)
-color resistanceColor = input.color(#F87171, "Resistance / bearish", group = GROUP_THEME)
-color informationColor = input.color(#38BDF8, "Information", group = GROUP_THEME)
-color neutralColor = input.color(#94A3B8, "Neutral", group = GROUP_THEME)
-color pendingColor = input.color(#A1A1AA, "Pending / developing", group = GROUP_THEME)
-color warningColor = input.color(#FBBF24, "Warning", group = GROUP_THEME)
-color panelColor = input.color(#090E17, "HUD background", group = GROUP_THEME)
-color borderColor = input.color(#334155, "HUD border", group = GROUP_THEME)
-color textColor = input.color(#F8FAFC, "HUD text", group = GROUP_THEME)
+color brandColor = input.color(#9365DF, "Brand / header", group = GROUP_THEME)
+color supportColor = input.color(#82C5A5, "Support / bullish", group = GROUP_THEME)
+color resistanceColor = input.color(#E49A9F, "Resistance / bearish", group = GROUP_THEME)
+color informationColor = input.color(#ADA4E9, "Information", group = GROUP_THEME)
+color neutralColor = input.color(#B1AFBD, "Neutral", group = GROUP_THEME)
+color pendingColor = input.color(#A6A2B0, "Pending / developing", group = GROUP_THEME)
+color warningColor = input.color(#E0B97B, "Warning", group = GROUP_THEME)
+color panelColor = input.color(#13111B, "HUD background", group = GROUP_THEME)
+color borderColor = input.color(#40354F, "HUD border", group = GROUP_THEME)
+color textColor = input.color(#F5F1FB, "HUD text", group = GROUP_THEME)
+color a8VwapColor = input.color(#B66CFA, "Daily VWAP color", group = GROUP_THEME)
+color a8WeeklyColor = input.color(#D7CDEF, "Weekly VWAP color", group = GROUP_THEME)
 
 bool showResearchValues = input.bool(false, "Show research values in Data Window", group = GROUP_RESEARCH)
 bool showPotentialZones = input.bool(false, "Show potential reaction zones", group = GROUP_RESEARCH)
@@ -163,26 +169,58 @@ int STATE_FLIPPED = 7
 string sessionDays = weekdaysOnly ? ":23456" : ":1234567"
 string rthSession = rthInput + sessionDays
 string premarketSession = premarketInput + sessionDays
-bool inRth = not na(time(timeframe.period, rthSession, sessionTimezone))
-bool inPremarket = not na(time(timeframe.period, premarketSession, sessionTimezone))
+bool aChartSupported = timeframe.isintraday and timeframe.in_seconds() >= 60 and timeframe.in_seconds() % 60 == 0
+bool aRawRth = not na(time(timeframe.period, rthSession, sessionTimezone))
+bool inPremarket = aChartSupported and not na(time(timeframe.period, premarketSession, sessionTimezone))
 int calendarDayKey = year(time, sessionTimezone) * 10000 + month(time, sessionTimezone) * 100 + dayofmonth(time, sessionTimezone)
+int aEarlyDate = input.int(0, "Early close date (YYYYMMDD; 0 = off)", minval = 0, maxval = 20991231, group = GROUP_SESSIONS)
+int aEarlyHour = input.int(13, "Early close hour", minval = 0, maxval = 23, group = GROUP_SESSIONS)
+int aEarlyMinute = input.int(0, "Early close minute", minval = 0, maxval = 59, group = GROUP_SESSIONS)
+int aEarlyMinutes = aEarlyHour * 60 + aEarlyMinute
+bool aShortenedDay = aEarlyDate > 0 and calendarDayKey == aEarlyDate and aEarlyMinutes > (int(str.tonumber(str.substring(rthInput, 0, 2))) * 60 + int(str.tonumber(str.substring(rthInput, 2, 4)))) and aEarlyMinutes < (int(str.tonumber(str.substring(rthInput, 5, 7))) * 60 + int(str.tonumber(str.substring(rthInput, 7, 9))))
+int aEarlyTs = timestamp(sessionTimezone, year(time, sessionTimezone), month(time, sessionTimezone), dayofmonth(time, sessionTimezone), aEarlyHour, aEarlyMinute)
+bool inRth = aChartSupported and aRawRth and (not aShortenedDay or time < aEarlyTs and time_close <= aEarlyTs)
 bool newCalendarDay = na(calendarDayKey[1]) or calendarDayKey != calendarDayKey[1]
 bool rthStart = inRth and (newCalendarDay or not inRth[1])
 bool premarketStart = inPremarket and (newCalendarDay or not inPremarket[1])
 
-if barstate.isfirst and not timeframe.isintraday
-    runtime.error("Meridian Options Levels is designed for intraday charts.")
+int aRthStartHour = int(str.tonumber(str.substring(rthInput, 0, 2)))
+int aRthStartMinute = int(str.tonumber(str.substring(rthInput, 2, 4)))
+int aRthEndHour = int(str.tonumber(str.substring(rthInput, 5, 7)))
+int aRthEndMinute = int(str.tonumber(str.substring(rthInput, 7, 9)))
+int aRthStartTs = timestamp(sessionTimezone, year(time, sessionTimezone), month(time, sessionTimezone), dayofmonth(time, sessionTimezone), aRthStartHour, aRthStartMinute)
+int aRthEndTs = aShortenedDay ? aEarlyTs : timestamp(sessionTimezone, year(time, sessionTimezone), month(time, sessionTimezone), dayofmonth(time, sessionTimezone), aRthEndHour, aRthEndMinute)
+int aBarMs = int(timeframe.in_seconds() * 1000)
+bool aSessionConfig = aChartSupported and aBarMs >= 60000 and aBarMs % 60000 == 0 and aRthEndTs > aRthStartTs
+bool aValidOHLC = not na(open) and not na(high) and not na(low) and not na(close) and high >= math.max(open, close) and low <= math.min(open, close)
+bool aRthBar = aSessionConfig and inRth and time >= aRthStartTs and time_close <= aRthEndTs and time_close - time == aBarMs and (time - aRthStartTs) % aBarMs == 0 and aValidOHLC
+var bool aRthCoverage = false
+var bool aRthComplete = false
+var bool aRthVolumeValid = false
+if rthStart
+    aRthCoverage := aRthBar and time == aRthStartTs
+    aRthVolumeValid := aRthCoverage and not na(volume) and volume >= 0.0
+    aRthComplete := false
+else if inRth
+    aRthCoverage := aRthCoverage[1] and aRthBar and inRth[1] and time == time_close[1]
+    aRthVolumeValid := aRthVolumeValid[1] and aRthCoverage and not na(volume) and volume >= 0.0
+if inRth
+    aRthComplete := aRthCoverage and barstate.isconfirmed and time_close == aRthEndTs
 
-float chartAtr = ta.atr(atrLength)
+string aRegularTicker = ticker.new(syminfo.prefix, syminfo.ticker, session.regular)
 float confirmedDailyAtr = request.security(
-     syminfo.tickerid,
+     aRegularTicker,
      "1D",
      ta.atr(atrLength)[1],
      gaps = barmerge.gaps_off,
      lookahead = barmerge.lookahead_on
 )
-float normalizationAtr = not na(confirmedDailyAtr) and confirmedDailyAtr > 0.0 ? confirmedDailyAtr : chartAtr
-float volumeBaseline = ta.sma(volume, 20)
+float normalizationAtr = not na(confirmedDailyAtr) and confirmedDailyAtr > 0.0 ? confirmedDailyAtr : na
+float volumeBaseline = ta.sma(volume, 20)[1]
+float aOutcomeHigh = ta.highest(high, reactionWindow)
+float aOutcomeLow = ta.lowest(low, reactionWindow)
+float aOutcomeValidCount = math.sum(not na(high) and not na(low) and not na(close) and time == time_close[1] ? 1.0 : 0.0, reactionWindow)
+bool aOutcomeComplete = aOutcomeValidCount == reactionWindow and not na(aOutcomeHigh) and not na(aOutcomeLow)
 float clusterTolerance = math.max(clusterMinimumTicks * syminfo.mintick, math.max(normalizationAtr * clusterAtrFraction, close * clusterMinimumPct))
 float maximumCandidateDistance = normalizationAtr * maxDistanceAtr
 
@@ -208,6 +246,12 @@ type LevelCandidate
     string name
     string family
     int polarity
+    int aKnownBar
+    int aOriginBar
+    float aOriginImpulse
+    float aOriginVolume
+    float aRecencyOverride
+    bool aNeedsScan
 
 type Cluster
     float center
@@ -220,7 +264,7 @@ type Cluster
     float reactionQuality
     float weightSum
     float priceWeightSum
-    float squareWeightSum
+    float centeredM2
     float scoreWeightSum
     float reactionWeightSum
     float reactionWeight
@@ -318,21 +362,21 @@ f_sourceFamily(int sourceType) =>
         SRC_PDC => "DAY"
         SRC_PMH => "PREMARKET"
         SRC_PML => "PREMARKET"
-        SRC_PWH => "WEEK"
-        SRC_PWL => "WEEK"
-        SRC_ORH => "OR"
-        SRC_ORL => "OR"
+        SRC_PWH => "DAY"
+        SRC_PWL => "DAY"
+        SRC_ORH => "SESSION"
+        SRC_ORL => "SESSION"
         SRC_RTH_OPEN => "SESSION"
         SRC_PIVOT_HIGH => "PIVOT"
         SRC_PIVOT_LOW => "PIVOT"
-        SRC_GAP => "GAP"
+        SRC_GAP => "SESSION"
         SRC_ROUND => "ROUND"
         SRC_VWAP => "VWAP"
         SRC_VWAP_BAND => "VWAP"
         SRC_EVENT_AVWAP => "EVENT"
-        SRC_ATR_PROJECTION => "PROJECTION"
-        SRC_EQH => "LIQUIDITY"
-        SRC_EQL => "LIQUIDITY"
+        SRC_ATR_PROJECTION => "SESSION"
+        SRC_EQH => "PIVOT"
+        SRC_EQL => "PIVOT"
         => "OTHER"
 
 f_sourceBaseRecency(int sourceType) =>
@@ -377,67 +421,50 @@ f_reactionMetrics(float level, int knownBar) =>
     int touches = 0
     int lastAcceptedOffset = na
     int mostRecentTouchAge = na
-    int historyLimit = not na(knownBar) ? math.min(reactionLookback, math.max(bar_index - knownBar - 1, 0)) : reactionLookback
-    for i = reactionWindow to reactionLookback
-        if touches < maxReactionTouches and i <= historyLimit
+    int historyLimit = not na(knownBar) ? math.min(reactionLookback, math.max(bar_index - knownBar - 1, 0)) : 0
+    if historyLimit >= reactionWindow
+        for i = reactionWindow to historyLimit
+            if touches >= maxReactionTouches
+                break
             float localAtr = normalizationAtr[i]
-            float fallbackAtr = normalizationAtr
-            float tolerance = math.max(touchMinimumTicks * syminfo.mintick, nz(localAtr, fallbackAtr) * touchAtrFraction)
-            bool touched = not na(low[i]) and not na(high[i]) and low[i] <= level + tolerance and high[i] >= level - tolerance
-            bool cooled = na(lastAcceptedOffset) or i - lastAcceptedOffset >= touchCooldownBars
-            if touched and cooled
-                int direction = not na(close[i + 1]) and close[i + 1] > level + tolerance * 0.25 ? 1 : not na(close[i + 1]) and close[i + 1] < level - tolerance * 0.25 ? -1 : close[i] >= level ? 1 : -1
-                float mfe = 0.0
-                float mae = 0.0
+            float tolerance = not na(localAtr) and localAtr > 0.0 ? math.max(touchMinimumTicks * syminfo.mintick, localAtr * touchAtrFraction) : na
+            bool touched = not na(tolerance) and not na(low[i]) and not na(high[i]) and low[i] <= level + tolerance and high[i] >= level - tolerance
+            bool cooled = na(lastAcceptedOffset) or i - lastAcceptedOffset > math.max(touchCooldownBars - 1, reactionWindow)
+            int direction = not na(close[i + 1]) and close[i + 1] > level + tolerance * 0.25 ? 1 : not na(close[i + 1]) and close[i + 1] < level - tolerance * 0.25 ? -1 : 0
+            if touched and cooled and direction != 0 and time[i] == time_close[i + 1]
+                int outcomeOffset = i - reactionWindow
+                bool complete = aOutcomeComplete[outcomeOffset]
+                float mfe = complete ? math.max(0.0, direction == 1 ? aOutcomeHigh[outcomeOffset] - level : level - aOutcomeLow[outcomeOffset]) : na
+                float mae = complete ? math.max(0.0, direction == 1 ? level - aOutcomeLow[outcomeOffset] : aOutcomeHigh[outcomeOffset] - level) : na
                 int persistenceCount = 0
-                for j = 1 to reactionWindow
-                    int offset = i - j
-                    if direction == 1
-                        mfe := math.max(mfe, high[offset] - level)
-                        mae := math.max(mae, level - low[offset])
-                        persistenceCount += close[offset] >= level ? 1 : 0
-                    else
-                        mfe := math.max(mfe, level - low[offset])
-                        mae := math.max(mae, high[offset] - level)
-                        persistenceCount += close[offset] <= level ? 1 : 0
-                float ratio = mfe / math.max(mfe + mae, syminfo.mintick)
-                float persistence = 100.0 * persistenceCount / reactionWindow
-                float reaction = 75.0 * ratio + 0.25 * persistence
-                float impulse = not na(localAtr) and localAtr > 0.0 ? f_positiveSat(mfe / localAtr) : na
-                reactionSum += reaction
-                impulseSum += nz(impulse, 0.0)
-                float baseline = volumeBaseline[i]
-                float rvol = not na(volume[i]) and not na(baseline) and baseline > 0.0 ? volume[i] / baseline : na
-                float volumeScore = f_participationScore(rvol)
-                if not na(volumeScore)
-                    volumeSum += volumeScore
-                    volumeSamples += 1
-                touches += 1
-                lastAcceptedOffset := i
-                mostRecentTouchAge := na(mostRecentTouchAge) ? i : math.min(mostRecentTouchAge, i)
-    float reactionQuality = touches > 0 ? reactionSum / touches : na
-    float impulseQuality = touches > 0 ? impulseSum / touches : na
+                if complete
+                    for j = 1 to reactionWindow
+                        float outcomeClose = close[i - j]
+                        persistenceCount += (direction == 1 ? outcomeClose >= level : outcomeClose <= level) ? 1 : 0
+                if complete
+                    float ratio = mfe / math.max(mfe + mae, syminfo.mintick)
+                    float persistence = 100.0 * persistenceCount / reactionWindow
+                    reactionSum += 75.0 * ratio + 0.25 * persistence
+                    impulseSum += f_positiveSat(mfe / localAtr)
+                    float baseline = volumeBaseline[i]
+                    float rvol = not na(volume[i]) and volume[i] >= 0.0 and not na(baseline) and baseline > 0.0 ? volume[i] / baseline : na
+                    float volumeScore = f_participationScore(rvol)
+                    if not na(volumeScore)
+                        volumeSum += volumeScore
+                        volumeSamples += 1
+                    touches += 1
+                    lastAcceptedOffset := i
+                    mostRecentTouchAge := na(mostRecentTouchAge) ? i : math.min(mostRecentTouchAge, i)
+    float reactionQuality = touches > 0 ? (reactionSum + 100.0) / (touches + 2.0) : na
+    float impulseQuality = touches > 0 ? (impulseSum + 100.0) / (touches + 2.0) : na
     float countScore = touches > 0 ? 100.0 * touches / (touches + 2.0) : na
     float touchQuality = touches > 0 ? countScore * (0.50 + 0.50 * nz(reactionQuality, 50.0) / 100.0) : na
-    float volumeEvidence = volumeSamples > 0 ? volumeSum / volumeSamples : na
+    float volumeEvidence = volumeSamples > 0 ? (volumeSum + 100.0) / (volumeSamples + 2.0) : na
     [reactionQuality, impulseQuality, touchQuality, volumeEvidence, touches, mostRecentTouchAge]
 
 f_candidateScore(float sourceQuality, float reactionQuality, float impulseQuality, float touchQuality, float recency, float volumeEvidence) =>
-    float weighted = 0.30 * sourceQuality + 0.10 * recency
-    float weights = 0.40
-    if not na(reactionQuality)
-        weighted += 0.25 * reactionQuality
-        weights += 0.25
-    if not na(impulseQuality)
-        weighted += 0.18 * impulseQuality
-        weights += 0.18
-    if not na(touchQuality)
-        weighted += 0.12 * touchQuality
-        weights += 0.12
-    if not na(volumeEvidence)
-        weighted += 0.05 * volumeEvidence
-        weights += 0.05
-    f_clamp(weighted / math.max(weights, 0.001), 0.0, 100.0)
+    float weighted = 0.30 * sourceQuality + 0.10 * recency + 0.25 * nz(reactionQuality, 50.0) + 0.18 * nz(impulseQuality, 50.0) + 0.12 * nz(touchQuality, 0.0) + 0.05 * nz(volumeEvidence, 50.0)
+    f_clamp(weighted, 0.0, 100.0)
 
 f_addCandidate(array<LevelCandidate> registry, float level, float baseWeight, int sourceType, int polarity, int originBar, int knownBar, float originImpulse, float originVolume, float recencyOverride, bool scanReactions, float atr, float maxDistance) =>
     if not na(level) and level > 0.0 and not na(atr) and atr > 0.0 and math.abs(level - close) <= maxDistance
@@ -446,35 +473,72 @@ f_addCandidate(array<LevelCandidate> registry, float level, float baseWeight, in
             for existing in registry
                 if existing.sourceType == sourceType and math.abs(existing.price - level) <= syminfo.mintick * 0.5
                     duplicate := true
+                    break
         if not duplicate
-            float reactionQuality = na
-            float reactionImpulse = na
-            float touchQuality = na
-            float reactionVolume = na
-            int mostRecentTouchAge = na
-            if scanReactions
-                [reactionQuality, reactionImpulse, touchQuality, reactionVolume, _, mostRecentTouchAge] = f_reactionMetrics(level, knownBar)
-            float impulseQuality = na(originImpulse) ? reactionImpulse : na(reactionImpulse) ? originImpulse : math.max(originImpulse, reactionImpulse)
-            float volumeEvidence = na(originVolume) ? reactionVolume : na(reactionVolume) ? originVolume : math.max(originVolume, reactionVolume)
             float baseRecency = f_sourceBaseRecency(sourceType)
             float originRecency = not na(originBar) ? 100.0 / (1.0 + math.max(bar_index - originBar, 0) / math.max(float(pivotDecayBars), 1.0)) : baseRecency
-            float touchRecency = not na(mostRecentTouchAge) ? 100.0 / (1.0 + mostRecentTouchAge / math.max(float(pivotDecayBars), 1.0)) : na
-            float recency = not na(recencyOverride) ? recencyOverride : sourceType == SRC_PIVOT_HIGH or sourceType == SRC_PIVOT_LOW ? math.max(originRecency, nz(touchRecency, 0.0)) : math.max(baseRecency, nz(touchRecency, 0.0))
-            float finalScore = f_candidateScore(baseWeight, reactionQuality, impulseQuality, touchQuality, recency, volumeEvidence)
+            float recency = not na(recencyOverride) ? recencyOverride : sourceType == SRC_PIVOT_HIGH or sourceType == SRC_PIVOT_LOW ? originRecency : baseRecency
+            float score = f_candidateScore(baseWeight, na, originImpulse, na, recency, originVolume)
             registry.push(LevelCandidate.new(
                  price = level,
                  baseWeight = baseWeight,
-                 score = finalScore,
-                 reaction = reactionQuality,
-                 impulse = impulseQuality,
-                 touchQuality = touchQuality,
+                 score = score,
+                 reaction = na,
+                 impulse = originImpulse,
+                 touchQuality = na,
                  recency = recency,
-                 volumeEvidence = volumeEvidence,
+                 volumeEvidence = originVolume,
                  sourceType = sourceType,
                  name = f_sourceName(sourceType),
                  family = f_sourceFamily(sourceType),
-                 polarity = polarity
+                 polarity = polarity,
+                 aKnownBar = knownBar,
+                 aOriginBar = originBar,
+                 aOriginImpulse = originImpulse,
+                 aOriginVolume = originVolume,
+                 aRecencyOverride = recencyOverride,
+                 aNeedsScan = scanReactions and not na(knownBar) and bar_index - knownBar - 1 >= reactionWindow
             ))
+
+f_aScoreCandidate(LevelCandidate candidate) =>
+    [rq, ri, tq, rv, _, age] = f_reactionMetrics(candidate.price, candidate.aKnownBar)
+    float impulse = na(candidate.aOriginImpulse) ? ri : na(ri) ? candidate.aOriginImpulse : (candidate.aOriginImpulse + ri) * 0.5
+    float volEvidence = na(candidate.aOriginVolume) ? rv : na(rv) ? candidate.aOriginVolume : (candidate.aOriginVolume + rv) * 0.5
+    float touchRecency = not na(age) ? 100.0 / (1.0 + age / math.max(float(pivotDecayBars), 1.0)) : na
+    float recency = not na(candidate.aRecencyOverride) ? candidate.aRecencyOverride : math.max(candidate.recency, nz(touchRecency, 0.0))
+    candidate.reaction := rq
+    candidate.impulse := impulse
+    candidate.touchQuality := tq
+    candidate.recency := recency
+    candidate.volumeEvidence := volEvidence
+    candidate.score := f_candidateScore(candidate.baseWeight, rq, impulse, tq, recency, volEvidence)
+    candidate.aNeedsScan := false
+    candidate
+
+f_aScoreShortlist(array<LevelCandidate> registry, float atr) =>
+    if registry.size() > 0 and aReactionBudget != 0
+        if aReactionBudget == -1
+            for i = 0 to registry.size() - 1
+                LevelCandidate candidate = registry.get(i)
+                if candidate.aNeedsScan
+                    registry.set(i, f_aScoreCandidate(candidate))
+        else
+            for side = 0 to 1
+                for slot = 1 to aReactionBudget
+                    int best = -1
+                    float bestRank = na
+                    for i = 0 to registry.size() - 1
+                        LevelCandidate candidate = registry.get(i)
+                        bool onSide = side == 0 ? candidate.price <= close : candidate.price > close
+                        if candidate.aNeedsScan and onSide
+                            float rank = candidate.score / (1.0 + math.abs(candidate.price - close) / atr)
+                            if na(bestRank) or rank > bestRank
+                                best := i
+                                bestRank := rank
+                    if best == -1
+                        break
+                    registry.set(best, f_aScoreCandidate(registry.get(best)))
+    registry
 
 f_newCluster(LevelCandidate candidate) =>
     float weight = math.max(candidate.score, 1.0)
@@ -491,7 +555,7 @@ f_newCluster(LevelCandidate candidate) =>
          reactionQuality = candidate.reaction,
          weightSum = weight,
          priceWeightSum = candidate.price * weight,
-         squareWeightSum = candidate.price * candidate.price * weight,
+         centeredM2 = 0.0,
          scoreWeightSum = candidate.score * weight,
          reactionWeightSum = na(candidate.reaction) ? 0.0 : candidate.reaction * weight,
          reactionWeight = na(candidate.reaction) ? 0.0 : weight,
@@ -510,9 +574,14 @@ f_clusterAdd(Cluster cluster, LevelCandidate candidate, float duplicateTolerance
     bool nearDuplicate = math.abs(candidate.price - cluster.center) <= duplicateTolerance
     float redundancyPenalty = sameFamily ? (nearDuplicate ? 0.55 : 0.78) : 1.0
     float weight = math.max(candidate.score * redundancyPenalty, 1.0)
-    cluster.weightSum += weight
+    float delta = candidate.price - cluster.center
+    float newWeight = cluster.weightSum + weight
+    float newCenter = cluster.center + weight / newWeight * delta
+    cluster.centeredM2 += weight * delta * (candidate.price - newCenter)
+    cluster.weightSum := newWeight
     cluster.priceWeightSum += candidate.price * weight
-    cluster.squareWeightSum += candidate.price * candidate.price * weight
+    cluster.low := math.min(cluster.low, candidate.price)
+    cluster.high := math.max(cluster.high, candidate.price)
     cluster.scoreWeightSum += candidate.score * weight
     cluster.maxScore := math.max(cluster.maxScore, candidate.score)
     if not na(candidate.reaction)
@@ -532,12 +601,11 @@ f_clusterAdd(Cluster cluster, LevelCandidate candidate, float duplicateTolerance
         if cluster.sourceNameCount < 3
             cluster.sources += " + " + candidate.name
             cluster.sourceNameCount += 1
-    cluster.center := cluster.priceWeightSum / cluster.weightSum
+    cluster.center := newCenter
     cluster
 
 f_finalizeCluster(Cluster cluster, float atr) =>
-    cluster.center := cluster.priceWeightSum / math.max(cluster.weightSum, 0.001)
-    float variance = math.max(cluster.squareWeightSum / math.max(cluster.weightSum, 0.001) - cluster.center * cluster.center, 0.0)
+    float variance = math.max(cluster.centeredM2 / math.max(cluster.weightSum, 0.001), 0.0)
     float weightedStd = math.sqrt(variance)
     float minimumWidth = math.max(minZoneTicks * syminfo.mintick, atr * minZoneAtr)
     float maximumWidth = math.max(minimumWidth, atr * maxZoneAtr)
@@ -546,8 +614,7 @@ f_finalizeCluster(Cluster cluster, float atr) =>
     cluster.high := cluster.center + halfWidth
     cluster.weightedMean := cluster.scoreWeightSum / math.max(cluster.weightSum, 0.001)
     cluster.reactionQuality := cluster.reactionWeight > 0.0 ? cluster.reactionWeightSum / cluster.reactionWeight : na
-    float redundantMembers = math.max(cluster.memberCount - cluster.diversityCount, 0)
-    float diversityScore = f_clamp(25.0 + math.max(cluster.diversityCount - 1, 0) * 20.0 + math.min(redundantMembers, 3) * 5.0, 0.0, 100.0)
+    float diversityScore = f_clamp(25.0 + math.max(cluster.diversityCount - 1, 0) * 20.0, 0.0, 100.0)
     float raw = 0.45 * cluster.weightedMean + 0.25 * cluster.maxScore + 0.20 * diversityScore
     float weights = 0.90
     if not na(cluster.reactionQuality)
@@ -570,7 +637,7 @@ f_buildClusters(array<LevelCandidate> registry, float tolerance, float atr) =>
             if not hasCurrent
                 current := f_newCluster(candidate)
                 hasCurrent := true
-            else if math.abs(candidate.price - current.center) <= tolerance
+            else if math.abs(candidate.price - current.center) <= tolerance and candidate.price - current.low <= tolerance
                 current := f_clusterAdd(current, candidate, duplicateTolerance)
             else
                 result.push(f_finalizeCluster(current, atr))
@@ -646,6 +713,7 @@ f_zoneFromCluster(Cluster cluster, int polarity, int state, int selectedBar) =>
     )
 
 f_refreshZone(ActiveZone zone, Cluster cluster) =>
+    bool moved = math.max(math.abs(cluster.low - zone.low), math.abs(cluster.high - zone.high)) > math.max(syminfo.mintick, (zone.high - zone.low) * 0.25)
     ActiveZone.new(
          valid = zone.valid,
          center = cluster.center,
@@ -662,8 +730,8 @@ f_refreshZone(ActiveZone zone, Cluster cluster) =>
          state = zone.state,
          stateBar = zone.stateBar,
          selectedBar = zone.selectedBar,
-         insideCloses = zone.insideCloses,
-         beyondCloses = zone.beyondCloses,
+         insideCloses = moved ? 0 : zone.insideCloses,
+         beyondCloses = moved ? 0 : zone.beyondCloses,
          missedRefreshes = 0
     )
 
@@ -768,7 +836,7 @@ f_zoneBorderColor(int polarity, int state) =>
 
 f_zoneText(ActiveZone zone) =>
     string side = zone.polarity == 1 ? "SUPPORT" : "RESISTANCE"
-    side + " | " + f_stateText(zone.state)
+    side
 
 var float currentDayHigh = na
 var float currentDayLow = na
@@ -782,11 +850,11 @@ var int currentSessionOpenKnownBar = na
 
 bool dailyLevelRoll = premarketStart or (rthStart and not inPremarket[1])
 if dailyLevelRoll
-    if not na(currentDayHigh)
-        previousDayHigh := currentDayHigh
-        previousDayLow := currentDayLow
-        previousDayClose := currentDayClose
-        previousDayKnownBar := bar_index
+    bool priorComplete = aRthComplete[1] and not na(currentDayHigh)
+    previousDayHigh := priorComplete ? currentDayHigh : na
+    previousDayLow := priorComplete ? currentDayLow : na
+    previousDayClose := priorComplete ? currentDayClose : na
+    previousDayKnownBar := priorComplete ? bar_index : na
     currentDayHigh := na
     currentDayLow := na
     currentDayClose := na
@@ -794,8 +862,8 @@ if dailyLevelRoll
     currentSessionOpenKnownBar := na
 
 if rthStart
-    currentSessionOpen := open
-    currentSessionOpenKnownBar := bar_index
+    currentSessionOpen := aRthCoverage ? open : na
+    currentSessionOpenKnownBar := aRthCoverage ? bar_index : na
     currentDayHigh := high
     currentDayLow := low
     currentDayClose := close
@@ -804,28 +872,23 @@ else if inRth
     currentDayLow := na(currentDayLow) ? low : math.min(currentDayLow, low)
     currentDayClose := close
 
-int currentWeekKey = time("1W")
-var int trackedWeekKey = na
-var float currentWeekHigh = na
-var float currentWeekLow = na
-var float previousWeekHigh = na
-var float previousWeekLow = na
+[previousWeekHigh, previousWeekLow, aPriorWeekTime] = request.security(aRegularTicker, "1W", [high[1], low[1], time[1]], gaps = barmerge.gaps_off, lookahead = barmerge.lookahead_on)
 var int previousWeekKnownBar = na
-if na(trackedWeekKey)
-    trackedWeekKey := currentWeekKey
-bool weekChanged = not na(trackedWeekKey) and currentWeekKey != trackedWeekKey
-if weekChanged
-    if not na(currentWeekHigh)
-        previousWeekHigh := currentWeekHigh
-        previousWeekLow := currentWeekLow
-        previousWeekKnownBar := bar_index
-    trackedWeekKey := currentWeekKey
-    currentWeekHigh := na
-    currentWeekLow := na
-if inRth
-    currentWeekHigh := na(currentWeekHigh) ? high : math.max(currentWeekHigh, high)
-    currentWeekLow := na(currentWeekLow) ? low : math.min(currentWeekLow, low)
+if not na(aPriorWeekTime) and (na(aPriorWeekTime[1]) or aPriorWeekTime != aPriorWeekTime[1])
+    previousWeekKnownBar := bar_index
 
+int aPmStartTs = timestamp(sessionTimezone, year(time, sessionTimezone), month(time, sessionTimezone), dayofmonth(time, sessionTimezone), int(str.tonumber(str.substring(premarketInput, 0, 2))), int(str.tonumber(str.substring(premarketInput, 2, 4))))
+int aPmEndTs = timestamp(sessionTimezone, year(time, sessionTimezone), month(time, sessionTimezone), dayofmonth(time, sessionTimezone), int(str.tonumber(str.substring(premarketInput, 5, 7))), int(str.tonumber(str.substring(premarketInput, 7, 9))))
+bool aPmBar = aSessionConfig and aPmEndTs > aPmStartTs and inPremarket and time >= aPmStartTs and time_close <= aPmEndTs and time_close - time == aBarMs and aValidOHLC
+var bool aPmCoverage = false
+var bool aPmComplete = false
+if premarketStart
+    aPmCoverage := aPmBar and time == aPmStartTs
+    aPmComplete := false
+else if inPremarket
+    aPmCoverage := aPmCoverage[1] and aPmBar and time == time_close[1]
+if inPremarket
+    aPmComplete := aPmCoverage and barstate.isconfirmed and time_close == aPmEndTs
 var float premarketHigh = na
 var float premarketLow = na
 var int premarketDayKey = na
@@ -845,39 +908,46 @@ else if inPremarket
         premarketLow := low
         premarketLowKnownBar := bar_index
     premarketDayKey := calendarDayKey
-if rthStart and (premarketDayKey != calendarDayKey or na(premarketHigh) or na(premarketLow))
+if newCalendarDay and not inPremarket or rthStart and (premarketDayKey != calendarDayKey or not aPmComplete[1]) or inPremarket and not aPmCoverage
     premarketHigh := na
     premarketLow := na
     premarketHighKnownBar := na
     premarketLowKnownBar := na
 
 var int openingRangeEndTime = na
-var int openingRangeStartBar = na
 var float openingRangeHigh = na
 var float openingRangeLow = na
 var bool openingRangeFinalized = false
+var bool aOrValid = false
+var int aOrLastClose = na
+var int openingRangeStartBar = na
 var int openingRangeKnownBar = na
-if premarketStart
-    openingRangeEndTime := na
-    openingRangeStartBar := na
+if newCalendarDay or rthStart
+    openingRangeEndTime := rthStart ? aRthStartTs + openingRangeMinutes * 60000 : na
     openingRangeHigh := na
     openingRangeLow := na
     openingRangeFinalized := false
-    openingRangeKnownBar := na
-if rthStart
-    openingRangeEndTime := time + openingRangeMinutes * 60 * 1000
-    openingRangeStartBar := bar_index
-    openingRangeHigh := high
-    openingRangeLow := low
-    openingRangeFinalized := false
+    aOrValid := rthStart and aRthCoverage and openingRangeEndTime <= aRthEndTs and (openingRangeMinutes * 60000) % aBarMs == 0
+    aOrLastClose := na
+    openingRangeStartBar := rthStart and aOrValid ? bar_index : na
     openingRangeKnownBar := na
 bool inOpeningRange = inRth and not na(openingRangeEndTime) and time < openingRangeEndTime
-if inOpeningRange and not rthStart
-    openingRangeHigh := math.max(openingRangeHigh, high)
-    openingRangeLow := math.min(openingRangeLow, low)
-if inRth and not inOpeningRange and not openingRangeFinalized and not na(openingRangeEndTime)
-    openingRangeFinalized := true
-    openingRangeKnownBar := bar_index
+if inOpeningRange
+    aOrValid := aOrValid and aRthCoverage and time_close <= openingRangeEndTime and (na(aOrLastClose) ? time == aRthStartTs : time == aOrLastClose)
+    if aOrValid
+        openingRangeHigh := na(openingRangeHigh) ? high : math.max(openingRangeHigh, high)
+        openingRangeLow := na(openingRangeLow) ? low : math.min(openingRangeLow, low)
+        aOrLastClose := time_close
+        if barstate.isconfirmed and time_close == openingRangeEndTime
+            openingRangeFinalized := true
+            openingRangeKnownBar := bar_index
+    else
+        openingRangeHigh := na
+        openingRangeLow := na
+if not openingRangeFinalized and not inOpeningRange and not na(openingRangeEndTime) and time >= openingRangeEndTime
+    openingRangeHigh := na
+    openingRangeLow := na
+bool openingRangeTimeframeWarning = not aSessionConfig or openingRangeMinutes * 60000 % aBarMs != 0
 
 var bool gapActive = false
 var bool gapFilled = false
@@ -897,7 +967,7 @@ if premarketStart
     gapUnfilledBoundary := na
     gapKnownBar := na
 if rthStart
-    gapActive := useGapStructure and not na(previousDayClose) and not na(normalizationAtr) and normalizationAtr > 0.0 and math.abs(open - previousDayClose) >= normalizationAtr * gapMinimumAtr
+    gapActive := useGapStructure and aRthCoverage and not na(previousDayClose) and not na(normalizationAtr) and normalizationAtr > 0.0 and math.abs(open - previousDayClose) >= normalizationAtr * gapMinimumAtr
     gapFilled := false
     gapDirection := gapActive ? (open > previousDayClose ? 1 : -1) : 0
     gapHigh := gapActive ? math.max(open, previousDayClose) : na
@@ -909,20 +979,96 @@ if gapActive and not gapFilled and inRth
     gapUnfilledBoundary := gapDirection == 1 ? math.min(gapUnfilledBoundary, low) : math.max(gapUnfilledBoundary, high)
     gapFilled := gapDirection == 1 ? gapUnfilledBoundary <= gapLow : gapDirection == -1 ? gapUnfilledBoundary >= gapHigh : true
 
-bool dailyVwapAnchor = rthStart
-float sessionVwap = ta.vwap(vwapSource, dailyVwapAnchor)
-[_, upperBand1, lowerBand1] = ta.vwap(vwapSource, dailyVwapAnchor, vwapBand1Multiplier)
-[_, upperBand2, lowerBand2] = ta.vwap(vwapSource, dailyVwapAnchor, vwapBand2Multiplier)
+var float aVwapWeight = 0.0
+var float aVwapMean = na
+var float aVwapM2 = 0.0
+var bool aVwapValid = false
+if inRth
+    aVwapValid := aRthVolumeValid and not na(vwapSource) and (rthStart or aVwapValid[1])
+    if aVwapValid
+        float priorWeight = rthStart ? 0.0 : nz(aVwapWeight[1], 0.0)
+        float priorMean = rthStart ? na : aVwapMean[1]
+        float priorM2 = rthStart ? 0.0 : nz(aVwapM2[1], 0.0)
+        aVwapWeight := priorWeight + volume
+        if volume > 0.0
+            float delta = na(priorMean) ? 0.0 : vwapSource - priorMean
+            aVwapMean := na(priorMean) ? vwapSource : priorMean + volume / aVwapWeight * delta
+            aVwapM2 := priorM2 + volume * delta * (vwapSource - aVwapMean)
+        else
+            aVwapMean := priorMean
+            aVwapM2 := priorM2
+    else
+        aVwapWeight := 0.0
+        aVwapMean := na
+        aVwapM2 := 0.0
+float sessionVwap = inRth and aVwapValid and aVwapWeight > 0.0 ? aVwapMean : na
+float aVwapDeviation = aVwapWeight > 0.0 and not na(sessionVwap) ? math.sqrt(math.max(aVwapM2 / aVwapWeight, 0.0)) : na
+float upperBand1 = sessionVwap + aVwapDeviation * vwapBand1Multiplier
+float lowerBand1 = sessionVwap - aVwapDeviation * vwapBand1Multiplier
+float upperBand2 = sessionVwap + aVwapDeviation * vwapBand2Multiplier
+float lowerBand2 = sessionVwap - aVwapDeviation * vwapBand2Multiplier
+int a8Dow = dayofweek(time, sessionTimezone)
+int a8Midnight = timestamp(sessionTimezone, year(time, sessionTimezone), month(time, sessionTimezone), dayofmonth(time, sessionTimezone), 0, 0)
+int a8Yesterday = timestamp(sessionTimezone, year(time, sessionTimezone), month(time, sessionTimezone), dayofmonth(time, sessionTimezone) - 1, 0, 0)
+int a8Monday = timestamp(sessionTimezone, year(time, sessionTimezone), month(time, sessionTimezone), dayofmonth(time, sessionTimezone) - (a8Dow == dayofweek.sunday ? 6 : a8Dow - dayofweek.monday), 0, 0)
+bool a8NewWeek = na(a8Monday[1]) or a8Monday != a8Monday[1]
+bool a8Weekday = a8Dow >= dayofweek.monday and a8Dow <= dayofweek.friday
+var bool a8WeekValid = false
+var float a8WeekWeight = 0.0
+var float a8WeekMean = na
+var int a8LastRthDay = na
+if a8NewWeek
+    a8WeekValid := false
+    a8WeekWeight := 0.0
+    a8WeekMean := na
+    a8LastRthDay := na
+if inRth and a8Weekday and a8ShowWeekly
+    bool mondayStart = rthStart and a8Dow == dayofweek.monday
+    bool validContinuation = not a8NewWeek and a8WeekValid[1] and (not rthStart or (aRthComplete[1] and a8LastRthDay[1] == a8Yesterday))
+    a8WeekValid := aRthVolumeValid and not na(vwapSource) and (mondayStart or validContinuation)
+    a8LastRthDay := a8Midnight
+    if a8WeekValid
+        float priorWeight = mondayStart ? 0.0 : a8WeekWeight[1]
+        float priorMean = mondayStart ? na : a8WeekMean[1]
+        a8WeekWeight := priorWeight + volume
+        a8WeekMean := volume > 0.0 ? (na(priorMean) ? vwapSource : priorMean + volume / a8WeekWeight * (vwapSource - priorMean)) : priorMean
+    else
+        a8WeekWeight := 0.0
+        a8WeekMean := na
+float a8WeeklyVwap = inRth and a8Weekday and a8WeekValid and a8WeekWeight > 0.0 ? a8WeekMean : na
+
+int a8FiveEnd = aRthStartTs + 5 * 60000
+bool a8FiveAligned = aSessionConfig and aBarMs > 0 and 300000 % aBarMs == 0 and a8FiveEnd <= aRthEndTs
+var float a8FiveHigh = na
+var float a8FiveLow = na
+var bool a8FiveValid = false
+var bool a8FiveDone = false
+var int a8FiveStartBar = na
+var int a8FiveLastBar = na
+if newCalendarDay or rthStart
+    a8FiveHigh := na
+    a8FiveLow := na
+    a8FiveDone := false
+    a8FiveValid := rthStart and a8FiveAligned and aRthCoverage
+    a8FiveStartBar := a8FiveValid ? bar_index : na
+    a8FiveLastBar := na
+if inRth and time < a8FiveEnd and a8FiveValid
+    a8FiveValid := aRthCoverage and time_close <= a8FiveEnd
+    if a8FiveValid
+        a8FiveHigh := na(a8FiveHigh) ? high : math.max(a8FiveHigh, high)
+        a8FiveLow := na(a8FiveLow) ? low : math.min(a8FiveLow, low)
+        a8FiveLastBar := bar_index
+        a8FiveDone := barstate.isconfirmed and time_close == a8FiveEnd
+if inRth and time >= a8FiveEnd and not a8FiveDone
+    a8FiveValid := false
+bool a8FiveVisible = a8OpeningFive and a8FiveValid and a8FiveDone and not na(a8FiveStartBar) and not na(a8FiveLastBar)
+
 float fastEma = ta.ema(close, 9)
 float slowEma = ta.ema(close, 21)
 
-float earningsActual = request.earnings(
-     syminfo.tickerid,
-     earnings.actual,
-     barmerge.gaps_on,
-     barmerge.lookahead_off,
-     true
-)
+float earningsActual = na
+if eventAnchorMode == "Automatic earnings"
+    earningsActual := request.earnings(syminfo.tickerid, earnings.actual, barmerge.gaps_on, barmerge.lookahead_off, true)
 var int lastEarningsDayKey = na
 var bool pendingEventAnchor = false
 var bool manualAnchorConsumed = false
@@ -931,6 +1077,7 @@ var int eventAnchorBar = na
 var float eventCumPV = 0.0
 var float eventCumVolume = 0.0
 var int eventBars = 0
+var bool aEventVolumeValid = false
 
 bool autoEventObserved = eventAnchorMode == "Automatic earnings" and not na(earningsActual) and (na(lastEarningsDayKey) or calendarDayKey != lastEarningsDayKey)
 bool manualEventObserved = eventAnchorMode == "Manual timestamp" and manualEventTime > 0 and not manualAnchorConsumed and time >= manualEventTime and (na(time[1]) or time[1] < manualEventTime)
@@ -956,12 +1103,14 @@ if startEventAnchorNow
     eventCumPV := 0.0
     eventCumVolume := 0.0
     eventBars := 0
+    aEventVolumeValid := true
 if eventAnchorMode != "Disabled" and not na(eventAnchorTime) and time >= eventAnchorTime
-    if not na(volume) and volume > 0.0
-        eventCumPV += hlc3 * volume
-        eventCumVolume += volume
-    eventBars += 1
-float eventAvwap = eventCumVolume > 0.0 ? eventCumPV / eventCumVolume : na
+    aEventVolumeValid := (startEventAnchorNow or aEventVolumeValid[1]) and not na(volume) and volume >= 0.0 and not na(hlc3)
+    if aEventVolumeValid
+        eventCumPV := (startEventAnchorNow ? 0.0 : nz(eventCumPV[1], 0.0)) + hlc3 * volume
+        eventCumVolume := (startEventAnchorNow ? 0.0 : nz(eventCumVolume[1], 0.0)) + volume
+    eventBars := (startEventAnchorNow ? 0 : nz(eventBars[1], 0)) + 1
+float eventAvwap = aEventVolumeValid and eventCumVolume > 0.0 ? eventCumPV / eventCumVolume : na
 float eventAgeDays = not na(eventAnchorTime) ? math.max(time - eventAnchorTime, 0) / 86400000.0 : na
 float eventRecency = not na(eventAgeDays) ? 100.0 / (1.0 + eventAgeDays / math.max(eventMaxAgeDays * 0.5, 1.0)) : na
 bool eventCandidateValid = eventAnchorMode != "Disabled" and not na(eventAvwap) and eventBars >= eventMinBars and not na(eventAgeDays) and eventAgeDays <= eventMaxAgeDays and not na(normalizationAtr) and math.abs(eventAvwap - close) <= normalizationAtr * eventMaxDistanceAtr
@@ -973,55 +1122,32 @@ float pivotConfirmationLow = ta.lowest(low, pivotRightBars + 1)
 float pivotConfirmationHigh = ta.highest(high, pivotRightBars + 1)
 bool newPivotAdded = false
 
-if barstate.isconfirmed and usePivots and not na(confirmedPivotHigh)
+if barstate.isconfirmed and (usePivots or useEqualHighLow) and not na(normalizationAtr) and not na(confirmedPivotHigh)
     float originAtr = normalizationAtr[pivotRightBars]
     float excursion = not na(originAtr) and originAtr > 0.0 ? (confirmedPivotHigh - pivotConfirmationLow) / originAtr : 0.0
     float baseWeight = f_clamp(55.0 + excursion * 10.0, 55.0, 75.0)
     float originImpulse = f_positiveSat(excursion)
     float originRvol = not na(volumeBaseline[pivotRightBars]) and volumeBaseline[pivotRightBars] > 0.0 ? volume[pivotRightBars] / volumeBaseline[pivotRightBars] : na
     float originVolume = f_participationScore(originRvol)
-    bool merged = false
-    if pivots.size() > 0
-        for pivot in pivots
-            if pivot.polarity == -1 and math.abs(pivot.price - confirmedPivotHigh) <= math.max(syminfo.mintick * 2.0, normalizationAtr * 0.015)
-                pivot.pivotBar := bar_index - pivotRightBars
-                pivot.baseWeight := math.max(pivot.baseWeight, baseWeight)
-                pivot.originImpulse := math.max(pivot.originImpulse, originImpulse)
-                pivot.originVolume := na(pivot.originVolume) ? originVolume : na(originVolume) ? pivot.originVolume : math.max(pivot.originVolume, originVolume)
-                merged := true
-                newPivotAdded := true
-    if not merged
-        pivots.push(PivotRecord.new(confirmedPivotHigh, -1, bar_index - pivotRightBars, bar_index, baseWeight, originImpulse, originVolume))
-        newPivotAdded := true
+    pivots.push(PivotRecord.new(confirmedPivotHigh, -1, bar_index - pivotRightBars, bar_index, baseWeight, originImpulse, originVolume))
+    newPivotAdded := true
 
-if barstate.isconfirmed and usePivots and not na(confirmedPivotLow)
+if barstate.isconfirmed and (usePivots or useEqualHighLow) and not na(normalizationAtr) and not na(confirmedPivotLow)
     float originAtr = normalizationAtr[pivotRightBars]
     float excursion = not na(originAtr) and originAtr > 0.0 ? (pivotConfirmationHigh - confirmedPivotLow) / originAtr : 0.0
     float baseWeight = f_clamp(55.0 + excursion * 10.0, 55.0, 75.0)
     float originImpulse = f_positiveSat(excursion)
     float originRvol = not na(volumeBaseline[pivotRightBars]) and volumeBaseline[pivotRightBars] > 0.0 ? volume[pivotRightBars] / volumeBaseline[pivotRightBars] : na
     float originVolume = f_participationScore(originRvol)
-    bool merged = false
-    if pivots.size() > 0
-        for pivot in pivots
-            if pivot.polarity == 1 and math.abs(pivot.price - confirmedPivotLow) <= math.max(syminfo.mintick * 2.0, normalizationAtr * 0.015)
-                pivot.pivotBar := bar_index - pivotRightBars
-                pivot.baseWeight := math.max(pivot.baseWeight, baseWeight)
-                pivot.originImpulse := math.max(pivot.originImpulse, originImpulse)
-                pivot.originVolume := na(pivot.originVolume) ? originVolume : na(originVolume) ? pivot.originVolume : math.max(pivot.originVolume, originVolume)
-                merged := true
-                newPivotAdded := true
-    if not merged
-        pivots.push(PivotRecord.new(confirmedPivotLow, 1, bar_index - pivotRightBars, bar_index, baseWeight, originImpulse, originVolume))
-        newPivotAdded := true
+    pivots.push(PivotRecord.new(confirmedPivotLow, 1, bar_index - pivotRightBars, bar_index, baseWeight, originImpulse, originVolume))
+    newPivotAdded := true
 
-int pivotIndex = 0
-while pivotIndex < pivots.size()
-    PivotRecord pivot = pivots.get(pivotIndex)
+while pivots.size() > 0
+    PivotRecord pivot = pivots.get(0)
     if bar_index - pivot.pivotBar > pivotMaxAgeBars
-        pivots.remove(pivotIndex)
+        pivots.shift()
     else
-        pivotIndex += 1
+        break
 while pivots.size() > maxPivotRecords
     pivots.shift()
 
@@ -1047,7 +1173,7 @@ if barstate.isconfirmed and supportZone.valid and supportZone.state == STATE_BRO
 if barstate.isconfirmed and resistanceZone.valid and resistanceZone.state == STATE_BROKEN and bar_index > resistanceZone.stateBar
     resistanceZone := f_emptyZone()
 
-if barstate.isconfirmed and supportZone.valid
+if barstate.isconfirmed and supportZone.valid and not na(normalizationAtr)
     bool overlap = high >= supportZone.low and low <= supportZone.high
     bool beyond = close < supportZone.low
     float distance = close > supportZone.high ? (close - supportZone.high) / math.max(normalizationAtr, syminfo.mintick) : 0.0
@@ -1059,7 +1185,7 @@ if barstate.isconfirmed and supportZone.valid
     bool hardBreak = close < supportZone.low - normalizationAtr * breakDisplacementAtr
     bool confirmedBreak = hardBreak or supportZone.beyondCloses >= breakClosesRequired
     bool rejection = overlap and close > supportZone.high + normalizationAtr * rejectionDisplacementAtr
-    bool accepting = (supportZone.insideCloses >= acceptanceClosesRequired or supportZone.beyondCloses > 0) and not rejection and not confirmedBreak
+    bool accepting = (supportZone.insideCloses >= acceptanceClosesRequired or supportZone.beyondCloses >= acceptanceClosesRequired) and not rejection and not confirmedBreak
     if confirmedBreak
         supportZone.state := STATE_BROKEN
         supportZone.stateBar := bar_index
@@ -1083,7 +1209,7 @@ if barstate.isconfirmed and supportZone.valid
     else
         supportZone.state := distance <= approachingAtr ? STATE_APPROACHING : STATE_DISTANT
 
-if barstate.isconfirmed and resistanceZone.valid
+if barstate.isconfirmed and resistanceZone.valid and not na(normalizationAtr)
     bool overlap = high >= resistanceZone.low and low <= resistanceZone.high
     bool beyond = close > resistanceZone.high
     float distance = close < resistanceZone.low ? (resistanceZone.low - close) / math.max(normalizationAtr, syminfo.mintick) : 0.0
@@ -1095,7 +1221,7 @@ if barstate.isconfirmed and resistanceZone.valid
     bool hardBreak = close > resistanceZone.high + normalizationAtr * breakDisplacementAtr
     bool confirmedBreak = hardBreak or resistanceZone.beyondCloses >= breakClosesRequired
     bool rejection = overlap and close < resistanceZone.low - normalizationAtr * rejectionDisplacementAtr
-    bool accepting = (resistanceZone.insideCloses >= acceptanceClosesRequired or resistanceZone.beyondCloses > 0) and not rejection and not confirmedBreak
+    bool accepting = (resistanceZone.insideCloses >= acceptanceClosesRequired or resistanceZone.beyondCloses >= acceptanceClosesRequired) and not rejection and not confirmedBreak
     if confirmedBreak
         resistanceZone.state := STATE_BROKEN
         resistanceZone.stateBar := bar_index
@@ -1119,11 +1245,11 @@ if barstate.isconfirmed and resistanceZone.valid
     else
         resistanceZone.state := distance <= approachingAtr ? STATE_APPROACHING : STATE_DISTANT
 
-if barstate.isconfirmed and supportBreakWatch.valid
+if barstate.isconfirmed and supportBreakWatch.valid and not na(normalizationAtr)
     bool expired = time - supportBreakWatch.brokenTime > flipWatchMinutes * 60 * 1000
     bool retested = high >= supportBreakWatch.low - normalizationAtr * flipRetestAtr and low <= supportBreakWatch.high + normalizationAtr * flipRetestAtr
     bool heldAsResistance = time > supportBreakWatch.brokenTime and retested and close < supportBreakWatch.low - normalizationAtr * rejectionDisplacementAtr
-    if heldAsResistance
+    if not expired and heldAsResistance
         ActiveZone flipped = f_zoneFromFlipWatch(supportBreakWatch, -1)
         bool activateFlip = not resistanceZone.valid or flipped.actionability >= resistanceZone.actionability or flipped.strength >= resistanceZone.strength + switchMargin
         if activateFlip
@@ -1133,11 +1259,11 @@ if barstate.isconfirmed and supportBreakWatch.valid
     else if expired
         supportBreakWatch := f_emptyFlipWatch()
 
-if barstate.isconfirmed and resistanceBreakWatch.valid
+if barstate.isconfirmed and resistanceBreakWatch.valid and not na(normalizationAtr)
     bool expired = time - resistanceBreakWatch.brokenTime > flipWatchMinutes * 60 * 1000
     bool retested = high >= resistanceBreakWatch.low - normalizationAtr * flipRetestAtr and low <= resistanceBreakWatch.high + normalizationAtr * flipRetestAtr
     bool heldAsSupport = time > resistanceBreakWatch.brokenTime and retested and close > resistanceBreakWatch.high + normalizationAtr * rejectionDisplacementAtr
-    if heldAsSupport
+    if not expired and heldAsSupport
         ActiveZone flipped = f_zoneFromFlipWatch(resistanceBreakWatch, 1)
         bool activateFlip = not supportZone.valid or flipped.actionability >= supportZone.actionability or flipped.strength >= supportZone.strength + switchMargin
         if activateFlip
@@ -1147,7 +1273,8 @@ if barstate.isconfirmed and resistanceBreakWatch.valid
     else if expired
         resistanceBreakWatch := f_emptyFlipWatch()
 
-bool rebuildClusters = barstate.isconfirmed and not na(normalizationAtr) and normalizationAtr > 0.0 and (newPivotAdded or rthStart or premarketStart or zoneInvalidated or bar_index % refreshBars == 0)
+bool aZoneWindow = aChartSupported and (aZoneHistoryBars == 0 or bar_index >= last_bar_index - aZoneHistoryBars + 1)
+bool rebuildClusters = aZoneWindow and barstate.isconfirmed and not na(normalizationAtr) and normalizationAtr > 0.0 and (not aZoneWindow[1] or (aReactionBudget == -1 and newPivotAdded) or rthStart or premarketStart or (openingRangeFinalized and not openingRangeFinalized[1]) or zoneInvalidated or bar_index % refreshBars == 0)
 
 if rebuildClusters
     array<LevelCandidate> registry = array.new<LevelCandidate>()
@@ -1197,7 +1324,8 @@ if rebuildClusters
     if useRoundNumbers
         f_addRoundCandidates(registry, normalizationAtr)
     if usePivots and pivots.size() > 0
-        for pivot in pivots
+        for aPivotIndex = pivots.size() - 1 to 0
+            PivotRecord pivot = pivots.get(aPivotIndex)
             int sourceType = pivot.polarity == -1 ? SRC_PIVOT_HIGH : SRC_PIVOT_LOW
             f_addCandidate(registry, pivot.price, pivot.baseWeight, sourceType, pivot.polarity, pivot.pivotBar, pivot.knownBar, pivot.originImpulse, pivot.originVolume, na, true, normalizationAtr, maximumCandidateDistance)
     if useEqualHighLow and pivots.size() >= 2
@@ -1207,6 +1335,7 @@ if rebuildClusters
         f_addCandidate(registry, equalHigh, 70.0, SRC_EQH, -1, equalHighOriginBar, equalHighKnownBar, na, na, 92.0, true, normalizationAtr, maximumCandidateDistance)
         f_addCandidate(registry, equalLow, 70.0, SRC_EQL, 1, equalLowOriginBar, equalLowKnownBar, na, na, 92.0, true, normalizationAtr, maximumCandidateDistance)
 
+    f_aScoreShortlist(registry, normalizationAtr)
     array<Cluster> clusters = f_buildClusters(registry, clusterTolerance, normalizationAtr)
     int supportMatchIndex = f_matchingClusterIndex(clusters, supportZone, clusterTolerance)
     int resistanceMatchIndex = f_matchingClusterIndex(clusters, resistanceZone, clusterTolerance)
@@ -1262,29 +1391,30 @@ bool showKeyReferences = displayMode == "Zones + Key References" or displayMode 
 bool showLegacy = displayMode == "Legacy / Debug"
 bool showCurrentVwapBar = inRth
 
-plot(showKeyReferences and usePriorDay ? previousDayHigh : na, "PDH", color.new(neutralColor, 35), 1, plot.style_linebr)
-plot(showKeyReferences and usePriorDay ? previousDayLow : na, "PDL", color.new(neutralColor, 35), 1, plot.style_linebr)
-plot(showKeyReferences and usePriorDay ? previousDayClose : na, "PDC", color.new(informationColor, 45), 1, plot.style_linebr)
-plot(showKeyReferences and usePriorWeek ? previousWeekHigh : na, "PWH", color.new(neutralColor, 55), 1, plot.style_linebr)
-plot(showKeyReferences and usePriorWeek ? previousWeekLow : na, "PWL", color.new(neutralColor, 55), 1, plot.style_linebr)
-plot(showKeyReferences and usePremarket ? premarketHigh : na, "PMH", color.new(informationColor, 45), 1, plot.style_linebr)
-plot(showKeyReferences and usePremarket ? premarketLow : na, "PML", color.new(informationColor, 45), 1, plot.style_linebr)
-plot(showKeyReferences and useOpeningRange ? openingRangeHigh : na, "ORH", color.new(warningColor, 40), 1, plot.style_linebr)
-plot(showKeyReferences and useOpeningRange ? openingRangeLow : na, "ORL", color.new(warningColor, 40), 1, plot.style_linebr)
-plot(showKeyReferences and useRthOpen ? currentSessionOpen : na, "RTH Open", color.new(informationColor, 50), 1, plot.style_linebr)
+plot(aChartSupported ? (showKeyReferences and usePriorDay ? previousDayHigh : na) : na, "PDH", color.new(neutralColor, 35), 1, plot.style_linebr)
+plot(aChartSupported ? (showKeyReferences and usePriorDay ? previousDayLow : na) : na, "PDL", color.new(neutralColor, 35), 1, plot.style_linebr)
+plot(aChartSupported ? (showKeyReferences and usePriorDay ? previousDayClose : na) : na, "PDC", color.new(informationColor, 45), 1, plot.style_linebr)
+plot(aChartSupported ? (showKeyReferences and usePriorWeek ? previousWeekHigh : na) : na, "PWH", color.new(neutralColor, 55), 1, plot.style_linebr)
+plot(aChartSupported ? (showKeyReferences and usePriorWeek ? previousWeekLow : na) : na, "PWL", color.new(neutralColor, 55), 1, plot.style_linebr)
+plot(aChartSupported ? (showKeyReferences and usePremarket ? premarketHigh : na) : na, "PMH", color.new(informationColor, 45), 1, plot.style_linebr)
+plot(aChartSupported ? (showKeyReferences and usePremarket ? premarketLow : na) : na, "PML", color.new(informationColor, 45), 1, plot.style_linebr)
+plot(aChartSupported ? (showKeyReferences and useOpeningRange ? openingRangeHigh : na) : na, "Analytical OR high", color.new(neutralColor, 40), 1, plot.style_linebr)
+plot(aChartSupported ? (showKeyReferences and useOpeningRange ? openingRangeLow : na) : na, "Analytical OR low", color.new(neutralColor, 40), 1, plot.style_linebr)
+plot(aChartSupported ? (showKeyReferences and useRthOpen ? currentSessionOpen : na) : na, "RTH Open", color.new(informationColor, 50), 1, plot.style_linebr)
 
-plot(showVwap and showCurrentVwapBar ? sessionVwap : na, "RTH VWAP", #C4B5FD, 2, plot.style_linebr)
-plot(showVwap and showVwapBand1 and showCurrentVwapBar ? upperBand1 : na, "VWAP +1 stdev", color.new(brandColor, 35), 1, plot.style_linebr)
-plot(showVwap and showVwapBand1 and showCurrentVwapBar ? lowerBand1 : na, "VWAP -1 stdev", color.new(brandColor, 35), 1, plot.style_linebr)
-plot(showVwap and showVwapBand2 and showCurrentVwapBar ? upperBand2 : na, "VWAP +2 stdev", color.new(brandColor, 55), 1, plot.style_linebr)
-plot(showVwap and showVwapBand2 and showCurrentVwapBar ? lowerBand2 : na, "VWAP -2 stdev", color.new(brandColor, 55), 1, plot.style_linebr)
-plot(showLegacy and showEmas ? fastEma : na, "EMA 9", color.new(#38BDF8, 25), 1)
-plot(showLegacy and showEmas ? slowEma : na, "EMA 21", color.new(warningColor, 25), 1)
-plot(showLegacy and eventCandidateValid ? eventAvwap : na, "Event AVWAP", color.new(brandColor, 15), 2, plot.style_linebr)
-plot(showLegacy and gapActive and not gapFilled ? gapHigh : na, "Active Gap High", color.new(resistanceColor, 65), 1, plot.style_linebr)
-plot(showLegacy and gapActive and not gapFilled ? gapLow : na, "Active Gap Low", color.new(supportColor, 65), 1, plot.style_linebr)
-plot(showLegacy and gapActive and not gapFilled ? gapMid : na, "Active Gap Mid", color.new(#FBBF24, 70), 1, plot.style_linebr)
-plot(showLegacy and gapActive and not gapFilled ? gapUnfilledBoundary : na, "Active Gap Unfilled Boundary", color.new(#F8FAFC, 55), 1, plot.style_linebr)
+plot(aChartSupported ? (showVwap and showCurrentVwapBar ? sessionVwap : na) : na, "RTH VWAP", a8VwapColor, 2, plot.style_linebr)
+plot(aChartSupported ? (showVwap and showVwapBand1 and showCurrentVwapBar ? upperBand1 : na) : na, "VWAP +1 stdev", color.new(resistanceColor, 42), 1, plot.style_linebr)
+plot(aChartSupported ? (showVwap and showVwapBand1 and showCurrentVwapBar ? lowerBand1 : na) : na, "VWAP -1 stdev", color.new(supportColor, 42), 1, plot.style_linebr)
+plot(aChartSupported ? (showVwap and showVwapBand2 and showCurrentVwapBar ? upperBand2 : na) : na, "VWAP +2 stdev", color.new(resistanceColor, 70), 1, plot.style_linebr)
+plot(aChartSupported ? (showVwap and showVwapBand2 and showCurrentVwapBar ? lowerBand2 : na) : na, "VWAP -2 stdev", color.new(supportColor, 70), 1, plot.style_linebr)
+plot(aChartSupported and a8ShowWeekly ? a8WeeklyVwap : na, "Weekly VWAP", color.new(a8WeeklyColor, 20), 1, plot.style_linebr)
+plot(aChartSupported ? (showLegacy and showEmas ? fastEma : na) : na, "EMA 9", color.new(#38BDF8, 25), 1)
+plot(aChartSupported ? (showLegacy and showEmas ? slowEma : na) : na, "EMA 21", color.new(warningColor, 25), 1)
+plot(aChartSupported ? (showLegacy and eventCandidateValid ? eventAvwap : na) : na, "Event AVWAP", color.new(brandColor, 15), 2, plot.style_linebr)
+plot(aChartSupported ? (showLegacy and gapActive and not gapFilled ? gapHigh : na) : na, "Active Gap High", color.new(resistanceColor, 65), 1, plot.style_linebr)
+plot(aChartSupported ? (showLegacy and gapActive and not gapFilled ? gapLow : na) : na, "Active Gap Low", color.new(supportColor, 65), 1, plot.style_linebr)
+plot(aChartSupported ? (showLegacy and gapActive and not gapFilled ? gapMid : na) : na, "Active Gap Mid", color.new(#FBBF24, 70), 1, plot.style_linebr)
+plot(aChartSupported ? (showLegacy and gapActive and not gapFilled ? gapUnfilledBoundary : na) : na, "Active Gap Unfilled Boundary", color.new(#F8FAFC, 55), 1, plot.style_linebr)
 
 var box potentialSupportBox = na
 var box potentialResistanceBox = na
@@ -1293,7 +1423,7 @@ var box supportBox = na
 var box resistanceBox = na
 var box buyEdgeBox = na
 var box sellEdgeBox = na
-if barstate.islast
+if barstate.islast and aChartSupported
     if showPotentialZones and potentialSupportZone.valid
         int leftIndex = math.max(potentialSupportZone.selectedBar, bar_index - zoneBackBars)
         int rightIndex = bar_index + zoneForwardBars
@@ -1322,27 +1452,34 @@ if barstate.islast
         potentialResistanceBox.delete()
         potentialResistanceBox := na
 
-    if showOpeningRangeBox and useOpeningRange and not na(openingRangeStartBar) and not na(openingRangeHigh) and not na(openingRangeLow)
-        int orLeft = openingRangeStartBar
-        int orRight = openingRangeFinalized and not na(openingRangeKnownBar) ? openingRangeKnownBar : bar_index
+    bool a8UseFive = a8OpeningFive and a8FiveAligned
+    bool a8VisualOr = a8UseFive ? a8FiveVisible : openingRangeFinalized and not na(openingRangeStartBar) and not na(openingRangeHigh) and not na(openingRangeLow)
+    if showOpeningRangeBox and useOpeningRange and a8VisualOr
+        int orLeft = a8UseFive ? a8FiveStartBar : openingRangeStartBar
+        int orRight = (a8UseFive ? a8FiveLastBar : openingRangeKnownBar) + 1
+        float a8OrHigh = a8UseFive ? a8FiveHigh : openingRangeHigh
+        float a8OrLow = a8UseFive ? a8FiveLow : openingRangeLow
+        string a8OrText = a8UseFive ? "OR · 5m" : "OR · " + str.tostring(openingRangeMinutes) + "m"
         if na(openingRangeBox)
             openingRangeBox := box.new(
                  left = orLeft,
-                 top = openingRangeHigh,
+                 top = a8OrHigh,
                  right = orRight,
-                 bottom = openingRangeLow,
+                 bottom = a8OrLow,
                  xloc = xloc.bar_index,
-                 border_color = color.new(warningColor, 55),
+                 border_color = color.new(neutralColor, 35),
                  border_width = 1,
-                 bgcolor = color.new(warningColor, 90)
+                 bgcolor = color.new(neutralColor, 92),
+                 text = a8OrText, text_color = neutralColor, text_size = size.tiny, text_valign = text.align_top
             )
         else
             openingRangeBox.set_left(orLeft)
             openingRangeBox.set_right(orRight)
-            openingRangeBox.set_top(openingRangeHigh)
-            openingRangeBox.set_bottom(openingRangeLow)
-            openingRangeBox.set_border_color(color.new(warningColor, 55))
-            openingRangeBox.set_bgcolor(color.new(warningColor, 90))
+            openingRangeBox.set_top(a8OrHigh)
+            openingRangeBox.set_bottom(a8OrLow)
+            openingRangeBox.set_border_color(color.new(neutralColor, 35))
+            openingRangeBox.set_bgcolor(color.new(neutralColor, 92))
+            openingRangeBox.set_text(a8OrText)
     else if not na(openingRangeBox)
         openingRangeBox.delete()
         openingRangeBox := na
@@ -1494,36 +1631,18 @@ if barstate.islast
 
 var table dashboard = na
 if barstate.isfirst and showDashboard
-    dashboard := table.new(position.top_right, 2, 5, bgcolor = color.new(panelColor, 10), frame_color = color.new(borderColor, 35), frame_width = 1, border_color = color.new(borderColor, 70), border_width = 1)
+    dashboard := table.new(position.top_right, 2, 3, bgcolor = color.new(panelColor, 10), frame_color = color.new(borderColor, 35), frame_width = 1, border_color = color.new(borderColor, 70), border_width = 1)
     table.merge_cells(dashboard, 0, 0, 1, 0)
 if barstate.islast and showDashboard and not na(dashboard)
     string resistanceText = resistanceZone.valid ? str.tostring(resistanceZone.low, format.mintick) + "–" + str.tostring(resistanceZone.high, format.mintick) : "n/a"
     string supportText = supportZone.valid ? str.tostring(supportZone.low, format.mintick) + "–" + str.tostring(supportZone.high, format.mintick) : "n/a"
-    string nearestState = "n/a"
-    color nearestColor = neutralColor
-    if supportZone.valid and resistanceZone.valid
-        bool supportNearest = math.abs(close - supportZone.center) <= math.abs(resistanceZone.center - close)
-        nearestState := (supportNearest ? "SUPPORT · " + f_stateText(supportZone.state) : "RESISTANCE · " + f_stateText(resistanceZone.state))
-        nearestColor := supportNearest ? supportColor : resistanceColor
-    else if supportZone.valid
-        nearestState := "SUPPORT · " + f_stateText(supportZone.state)
-        nearestColor := supportColor
-    else if resistanceZone.valid
-        nearestState := "RESISTANCE · " + f_stateText(resistanceZone.state)
-        nearestColor := resistanceColor
-    string sessionText = inRth ? "RTH" : inPremarket ? "PREMARKET" : "OUTSIDE"
-    color sessionColor = inRth ? supportColor : inPremarket ? informationColor : neutralColor
     color rowBackground = color.new(panelColor, 12)
     color alternateBackground = color.new(panelColor, 5)
-    table.cell(dashboard, 0, 0, "Meridian -- Options Levels", bgcolor = color.new(brandColor, 18), text_color = textColor, text_size = f_textSize(dashboardSizeInput), text_halign = text.align_left)
+    table.cell(dashboard, 0, 0, "Options Levels", bgcolor = color.new(brandColor, 18), text_color = textColor, text_size = f_textSize(dashboardSizeInput), text_halign = text.align_left)
     table.cell(dashboard, 0, 1, "Resistance", bgcolor = rowBackground, text_color = resistanceColor, text_size = f_textSize(dashboardSizeInput), text_halign = text.align_left)
     table.cell(dashboard, 1, 1, resistanceText, bgcolor = rowBackground, text_color = textColor, text_size = f_textSize(dashboardSizeInput), text_halign = text.align_right)
     table.cell(dashboard, 0, 2, "Support", bgcolor = alternateBackground, text_color = supportColor, text_size = f_textSize(dashboardSizeInput), text_halign = text.align_left)
     table.cell(dashboard, 1, 2, supportText, bgcolor = alternateBackground, text_color = textColor, text_size = f_textSize(dashboardSizeInput), text_halign = text.align_right)
-    table.cell(dashboard, 0, 3, "Nearest", bgcolor = rowBackground, text_color = neutralColor, text_size = f_textSize(dashboardSizeInput), text_halign = text.align_left)
-    table.cell(dashboard, 1, 3, nearestState, bgcolor = rowBackground, text_color = nearestColor, text_size = f_textSize(dashboardSizeInput), text_halign = text.align_right)
-    table.cell(dashboard, 0, 4, "Session", bgcolor = alternateBackground, text_color = neutralColor, text_size = f_textSize(dashboardSizeInput), text_halign = text.align_left)
-    table.cell(dashboard, 1, 4, sessionText, bgcolor = alternateBackground, text_color = sessionColor, text_size = f_textSize(dashboardSizeInput), text_halign = text.align_right)
 
 float nearestZoneState = na
 if supportZone.valid and resistanceZone.valid
@@ -1533,27 +1652,51 @@ else if supportZone.valid
 else if resistanceZone.valid
     nearestZoneState := -resistanceZone.state
 
-plot(supportZone.valid ? supportZone.low : na, "Support Zone Low", display = showResearchValues ? display.data_window : display.none)
-plot(supportZone.valid ? supportZone.high : na, "Support Zone High", display = showResearchValues ? display.data_window : display.none)
-plot(supportZone.valid ? supportZone.strength : na, "Support Zone Strength", display = showResearchValues ? display.data_window : display.none)
-plot(resistanceZone.valid ? resistanceZone.low : na, "Resistance Zone Low", display = showResearchValues ? display.data_window : display.none)
-plot(resistanceZone.valid ? resistanceZone.high : na, "Resistance Zone High", display = showResearchValues ? display.data_window : display.none)
-plot(resistanceZone.valid ? resistanceZone.strength : na, "Resistance Zone Strength", display = showResearchValues ? display.data_window : display.none)
-plot(nearestZoneState, "Zone State", display = showResearchValues ? display.data_window : display.none)
-plot(supportZone.valid ? supportZone.actionability : na, "Support Zone Actionability", display = showResearchValues ? display.data_window : display.none)
-plot(resistanceZone.valid ? resistanceZone.actionability : na, "Resistance Zone Actionability", display = showResearchValues ? display.data_window : display.none)
-plot(potentialSupportZone.valid ? potentialSupportZone.strength : na, "Potential Support Strength", display = showResearchValues ? display.data_window : display.none)
-plot(potentialResistanceZone.valid ? potentialResistanceZone.strength : na, "Potential Resistance Strength", display = showResearchValues ? display.data_window : display.none)
-plot(gapActive and not gapFilled ? gapHigh : na, "Gap High", display = display.none)
-plot(gapActive and not gapFilled ? gapLow : na, "Gap Low", display = display.none)
-plot(gapActive and not gapFilled ? gapMid : na, "Gap Mid", display = display.none)
-plot(gapActive and not gapFilled ? gapUnfilledBoundary : na, "Gap Unfilled Boundary", display = display.none)
+plot(aChartSupported ? (supportZone.valid ? supportZone.low : na) : na, "Support Zone Low", display = showResearchValues ? display.data_window : display.none)
+plot(aChartSupported ? (supportZone.valid ? supportZone.high : na) : na, "Support Zone High", display = showResearchValues ? display.data_window : display.none)
+plot(aChartSupported ? (supportZone.valid ? supportZone.strength : na) : na, "Support Zone Strength", display = showResearchValues ? display.data_window : display.none)
+plot(aChartSupported ? (resistanceZone.valid ? resistanceZone.low : na) : na, "Resistance Zone Low", display = showResearchValues ? display.data_window : display.none)
+plot(aChartSupported ? (resistanceZone.valid ? resistanceZone.high : na) : na, "Resistance Zone High", display = showResearchValues ? display.data_window : display.none)
+plot(aChartSupported ? (resistanceZone.valid ? resistanceZone.strength : na) : na, "Resistance Zone Strength", display = showResearchValues ? display.data_window : display.none)
+plot(aChartSupported ? (nearestZoneState) : na, "Zone State", display = showResearchValues ? display.data_window : display.none)
+plot(aChartSupported ? (supportZone.valid ? supportZone.actionability : na) : na, "Support Zone Actionability", display = showResearchValues ? display.data_window : display.none)
+plot(aChartSupported ? (resistanceZone.valid ? resistanceZone.actionability : na) : na, "Resistance Zone Actionability", display = showResearchValues ? display.data_window : display.none)
+plot(aChartSupported ? (potentialSupportZone.valid ? potentialSupportZone.strength : na) : na, "Potential Support Strength", display = showResearchValues ? display.data_window : display.none)
+plot(aChartSupported ? (potentialResistanceZone.valid ? potentialResistanceZone.strength : na) : na, "Potential Resistance Strength", display = showResearchValues ? display.data_window : display.none)
+plot(aChartSupported ? (gapActive and not gapFilled ? gapHigh : na) : na, "Gap High", display = display.none)
+plot(aChartSupported ? (gapActive and not gapFilled ? gapLow : na) : na, "Gap Low", display = display.none)
+plot(aChartSupported ? (gapActive and not gapFilled ? gapMid : na) : na, "Gap Mid", display = display.none)
+plot(aChartSupported ? (gapActive and not gapFilled ? gapUnfilledBoundary : na) : na, "Gap Unfilled Boundary", display = display.none)
 
-alertcondition(enableAlerts and barstate.isconfirmed and enteredResistance, "Entered Resistance Zone", "{{ticker}} entered the active Meridian resistance reaction zone at {{close}}.")
-alertcondition(enableAlerts and barstate.isconfirmed and enteredSupport, "Entered Support Zone", "{{ticker}} entered the active Meridian support reaction zone at {{close}}.")
-alertcondition(enableAlerts and barstate.isconfirmed and resistanceRejection, "Resistance Rejection", "{{ticker}} rejected the active Meridian resistance reaction zone at {{close}}.")
-alertcondition(enableAlerts and barstate.isconfirmed and supportRejection, "Support Rejection", "{{ticker}} rejected the active Meridian support reaction zone at {{close}}.")
-alertcondition(enableAlerts and barstate.isconfirmed and resistanceBreakAcceptance, "Resistance Break / Acceptance", "{{ticker}} is accepting through or has broken the active Meridian resistance zone at {{close}}.")
-alertcondition(enableAlerts and barstate.isconfirmed and supportBreakAcceptance, "Support Break / Acceptance", "{{ticker}} is accepting through or has broken the active Meridian support zone at {{close}}.")
-alertcondition(enableAlerts and barstate.isconfirmed and zoneFlip, "Zone Flip", "{{ticker}} confirmed a Meridian reaction-zone flip at {{close}}.")
-alertcondition(enableAlerts and barstate.isconfirmed and higherQualityZoneSelected, "New Higher-Quality Zone Selected", "{{ticker}} selected a materially stronger Meridian reaction zone at {{close}}.")
+alertcondition(aChartSupported and aZoneWindow and aZoneWindow[1] and enableAlerts and barstate.isconfirmed and enteredResistance, "Entered Resistance Zone", "Options Levels: Entered Resistance Zone.")
+alertcondition(aChartSupported and aZoneWindow and aZoneWindow[1] and enableAlerts and barstate.isconfirmed and enteredSupport, "Entered Support Zone", "Options Levels: Entered Support Zone.")
+alertcondition(aChartSupported and aZoneWindow and aZoneWindow[1] and enableAlerts and barstate.isconfirmed and resistanceRejection, "Resistance Rejection", "Options Levels: Resistance Rejection.")
+alertcondition(aChartSupported and aZoneWindow and aZoneWindow[1] and enableAlerts and barstate.isconfirmed and supportRejection, "Support Rejection", "Options Levels: Support Rejection.")
+alertcondition(aChartSupported and aZoneWindow and aZoneWindow[1] and enableAlerts and barstate.isconfirmed and resistanceBreakAcceptance, "Resistance Break / Acceptance", "Options Levels: Resistance Break / Acceptance.")
+alertcondition(aChartSupported and aZoneWindow and aZoneWindow[1] and enableAlerts and barstate.isconfirmed and supportBreakAcceptance, "Support Break / Acceptance", "Options Levels: Support Break / Acceptance.")
+alertcondition(aChartSupported and aZoneWindow and aZoneWindow[1] and enableAlerts and barstate.isconfirmed and zoneFlip, "Zone Flip", "Options Levels: Zone Flip.")
+alertcondition(aChartSupported and aZoneWindow and aZoneWindow[1] and enableAlerts and barstate.isconfirmed and higherQualityZoneSelected, "New Higher-Quality Zone Selected", "Options Levels: New Higher-Quality Zone Selected.")
+
+// A8.1 display-only opening-range projections. Never backfill before confirmation.
+var line a81OrHighLine = na
+var line a81OrLowLine = na
+f_a81_or_line(line handle, bool visible, int startTs, int endTs, float price) =>
+    line result = handle
+    if visible and not na(startTs) and not na(endTs) and startTs < endTs and not na(price)
+        if na(result)
+            result := line.new(startTs,price,endTs,price,xloc=xloc.bar_time,color=color.new(neutralColor,35),width=1)
+        else
+            line.set_xy1(result,startTs,price)
+            line.set_xy2(result,endTs,price)
+    else if not na(result)
+        line.delete(result)
+        result := na
+    result
+if barstate.islast
+    bool a81Five = a8OpeningFive and a8FiveAligned
+    bool a81Valid = aChartSupported and showOpeningRangeBox and useOpeningRange and (a81Five ? a8FiveVisible : openingRangeFinalized and not na(openingRangeKnownBar))
+    int a81Start = a81Five ? a8FiveEnd : openingRangeEndTime
+    float a81High = a81Five ? a8FiveHigh : openingRangeHigh
+    float a81Low = a81Five ? a8FiveLow : openingRangeLow
+    a81OrHighLine := f_a81_or_line(a81OrHighLine,a81Valid,a81Start,aRthEndTs,a81High)
+    a81OrLowLine := f_a81_or_line(a81OrLowLine,a81Valid,a81Start,aRthEndTs,a81Low)

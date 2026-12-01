@@ -1,0 +1,55 @@
+{
+  "platform": "vela-sdk",
+  "target_sdk_version": "0.10.19",
+  "release": "0.0.1-preview",
+  "license": "MPL-2.0",
+  "registration": "register.ts",
+  "indicators": [
+    {
+      "native_id": "meridian.futures-levels-preview",
+      "status": "partial-preview",
+      "scope": "nominal futures sessions, OR/IB, anchored VWAP, chart-derived prior periods, Fibonacci, confluence and confirmed interaction calculations; partial native rendering",
+      "indicator_id": "futures-levels",
+      "source": "src/typescript/futures/meridian-futures-levels.ts",
+      "validation": {
+        "core_tests": "passed-local-fixture",
+        "sdk_typecheck": "passed-ci",
+        "browser": "pending",
+        "pine_parity": "pending"
+      }
+    },
+    {
+      "native_id": "meridian.options-levels-preview",
+      "status": "partial-preview",
+      "scope": "regular-session references; no reaction zones",
+      "indicator_id": "options-levels",
+      "source": "src/typescript/options/meridian-options-levels.ts"
+    },
+    {
+      "status": "planned",
+      "indicator_id": "futures-context"
+    },
+    {
+      "status": "planned",
+      "indicator_id": "options-context"
+    },
+    {
+      "status": "planned",
+      "indicator_id": "futures-profile"
+    },
+    {
+      "status": "planned",
+      "indicator_id": "futures-setups"
+    },
+    {
+      "status": "planned",
+      "indicator_id": "futures-setups-research"
+    }
+  ],
+  "validation": {
+    "core_tests": "passed",
+    "sdk_typecheck": "passed-ci",
+    "browser": "pending",
+    "pine_parity": "pending"
+  }
+}

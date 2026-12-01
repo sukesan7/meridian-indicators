@@ -18,6 +18,8 @@ Use the simplest script that answers your current question.
 
 ## 2. Install a script in TradingView
 
+Using Vela Charts instead? See the [Vela guide](./vela.md).
+
 1. Open the source file from the [indicator catalog](../README.md#indicator-catalog).
 2. Select **Raw** in GitHub, then copy the entire file.
 3. Open a TradingView chart.

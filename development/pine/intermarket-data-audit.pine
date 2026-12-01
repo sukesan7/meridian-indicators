@@ -1,0 +1,10 @@
+//@version=6
+indicator("Meridian - Intermarket Data Audit", overlay=false)
+float spy = request.security("AMEX:SPY", timeframe.period, close, gaps=barmerge.gaps_on, ignore_invalid_symbol=true)
+float qqq = request.security("NASDAQ:QQQ", timeframe.period, close, gaps=barmerge.gaps_on, ignore_invalid_symbol=true)
+float dia = request.security("AMEX:DIA", timeframe.period, close, gaps=barmerge.gaps_on, ignore_invalid_symbol=true)
+float iwm = request.security("AMEX:IWM", timeframe.period, close, gaps=barmerge.gaps_on, ignore_invalid_symbol=true)
+plot(not na(spy) ? 1 : 0, "SPY", color=color.aqua)
+plot(not na(qqq) ? 2 : 0, "QQQ", color=color.orange)
+plot(not na(dia) ? 3 : 0, "DIA", color=color.purple)
+plot(not na(iwm) ? 4 : 0, "IWM", color=color.green)

@@ -1,0 +1,25 @@
+//@version=6
+indicator("Meridian - Confirmed CVD Audit", overlay=false)
+footprint fp = request.footprint(input.int(100, "Ticks per row", minval=1))
+bool available = not na(fp)
+float delta = available ? footprint.delta(fp) : na
+var float committed = 0.0
+var int covered = 0
+var int missing = 0
+var int lastCommittedTime = na
+bool newDay = timeframe.change("D")
+// Commit only once per confirmed bar; the forming bar is excluded.
+if barstate.isconfirmed and (na(lastCommittedTime) or time != lastCommittedTime)
+    if newDay
+        committed := 0.0
+        covered := 0
+        missing := 0
+    if available and not na(delta)
+        committed += delta
+        covered += 1
+    else
+        missing += 1
+    lastCommittedTime := time
+plot(newDay and not barstate.isconfirmed ? na : committed, "Confirmed observed CVD", color=color.teal, linewidth=2, style=plot.style_linebr)
+plot(covered, "Covered bars", display=display.data_window)
+plot(missing, "Missing footprint bars", display=display.data_window)

@@ -1,0 +1,26 @@
+// SPDX-License-Identifier: MPL-2.0
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { futuresLevels, clusterPrices, KEYS } from '../../../dist/typescript/core/futures-levels.js';
+import { sessionLevels } from '../../../dist/typescript/core/session-levels.js';
+import { nominalFuturesTradingDate, nominalFuturesTradingDateFromClock, newYorkClock } from '../../../dist/typescript/core/market-data.js';
+const b=(t,p=100)=>({time:typeof t==='number'?t:Date.parse(t),open:p,high:p+1,low:p-1,close:p,volume:10});
+const rth=(d,n=78)=>Array.from({length:n},(_,i)=>b(Date.parse(d+'T14:30Z')+i*300000,100+i));
+const last=(bars,o={})=>futuresLevels(bars,o).frames.at(-1);
+const prices=()=>Object.fromEntries(KEYS.map(k=>[k,null]));
+const local={atrLength:1,minimumWick:2,showVWAP:false,showOvernight:false,showOR:false,showIB:false,showDay:false,showWeek:false,lastBarConfirmed:true};
+test('incomplete RTH carry withheld after the close',()=>{assert.equal(last([...rth('2026-11-23',42),b('2026-11-23T21:00Z')],{carry:true}).prices.vwap,null);});
+test('incomplete RTH carry withheld after a trading-date rollover',()=>{assert.equal(last([...rth('2026-11-23',42),b('2026-11-23T23:00Z')],{carry:true}).prices.vwap,null);});
+test('completed RTH VWAP may carry through the following overnight',()=>{const a=rth('2026-11-23');assert.equal(last([...a,b('2026-11-23T21:00Z'),b('2026-11-23T23:00Z')],{carry:true}).prices.vwap,last(a).prices.vwap);});
+test('an entirely missing RTH does not carry the preceding RTH past its close',()=>{assert.equal(last([...rth('2026-11-23'),b('2026-11-23T23:00Z'),b('2026-11-24T21:00Z')],{carry:true}).prices.vwap,null);});
+test('options prior day rejects a missing nominal weekday',()=>{assert.equal(sessionLevels([...rth('2026-11-19'),b('2026-11-23T14:30Z')],5).at(-1).priorHigh,null);});
+test('options prior day preserves a normal weekend transition',()=>{assert.equal(sessionLevels([...rth('2026-11-20'),b('2026-11-23T14:30Z')],5).at(-1).priorHigh,178);});
+test('clock reuse preserves trading date across DST, weekends and maintenance',()=>{for(let t=Date.parse('2026-10-30T00:00Z');t<Date.parse('2026-11-04T00:00Z');t+=3600000)assert.equal(nominalFuturesTradingDate(t),nominalFuturesTradingDateFromClock(newYorkClock(t)));});
+test('same-family references alone do not satisfy default confluence',()=>{const p=prices();p.priorHigh=100;p.weekHigh=101;assert.deepEqual(clusterPrices(p,2,2,5,0),[]);assert.ok(Math.abs(clusterPrices(p,2,2,5,0,1)[0].score-2.65)<1e-10);});
+test('maximum cluster span is bounded even when weighted center drifts',()=>{const p=prices();p.priorHigh=100;p.orHigh=101;p.vwap=102.1;const cs=clusterPrices(p,2,2,5,0);assert.equal(cs.length,1);assert.ok(cs.every(c=>c.high-c.low<=2));assert.equal(cs[0].keys.length,2);});
+test('Fib inherits the family of its selected anchor',()=>{const p=prices();p.priorHigh=100;p.fibR1=100.5;assert.deepEqual(clusterPrices(p,2,2,5,0,2,'Previous Day'),[]);assert.equal(clusterPrices(p,2,2,5,0,2,'Overnight').length,1);});
+test('invalid cluster arguments are rejected',()=>{const p=prices();for(const pad of [NaN,Infinity,-1])assert.throws(()=>clusterPrices(p,2,2,5,pad));p.priorHigh=NaN;assert.throws(()=>clusterPrices(p,2,2,5,0));});
+test('distant closes cannot create acceptance without contact',()=>{assert.equal(last([b('2026-11-23T14:30Z'),b('2026-11-23T14:35Z',105),b('2026-11-23T14:40Z',106)],local).event,null);});
+test('expired contact cannot create late acceptance',()=>{const a=[100,100,101,105].map((p,i)=>b(Date.parse('2026-11-23T14:30Z')+i*300000,p));assert.equal(last(a,{...local,stateContactExpiry:1,acceptCloses:2}).event,null);});
+test('ATR warmup suppresses interaction and ATR-based confluence',()=>{const a=[100,101,102].map((p,i)=>b(Date.parse('2026-11-23T14:30Z')+i*300000,p));const r=futuresLevels(a,{...local,atrLength:14,clusterMode:'ATR'});assert.ok(r.frames.every(f=>f.event===null));assert.deepEqual(r.clusters,[]);});
+test('carried RTH VWAP cannot skip an entire nominal weekday',()=>{assert.equal(last([...rth('2026-11-23'),b('2026-11-24T23:00Z')],{carry:true}).prices.vwap,null);});

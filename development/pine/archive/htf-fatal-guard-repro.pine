@@ -1,0 +1,6 @@
+//@version=6
+indicator("Meridian - Secondary Context Audit", overlay = false)
+if barstate.isfirst and not timeframe.isintraday
+    runtime.error("Unexpected non-intraday context")
+float dailyClose = request.security(syminfo.tickerid, "1D", close[1], lookahead = barmerge.lookahead_on)
+plot(dailyClose, "Confirmed daily close")

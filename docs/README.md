@@ -1,32 +1,26 @@
-# Meridian documentation
+# Meridian Indicators documentation
 
-[← Main README](../README.md)
+Start with the [installation guide](./getting-started.md) for TradingView and [Vela Charts](./vela.md). For common issues see [Troubleshooting](./troubleshooting.md).
 
-## New users
+## Indicator guides
 
-1. [Getting started](./getting-started.md)
-2. Choose an indicator document below.
-3. Use [Troubleshooting](./troubleshooting.md) when a level, session or alert does not behave as expected.
+| Futures | Options underlyings |
+|---|---|
+| [Futures Levels](./indicators/futures-levels.md) | [Options Levels](./indicators/options-levels.md) |
+| [Futures Context](./indicators/futures-context.md) | [Options Context](./indicators/options-context.md) |
+| [Futures Profile](./indicators/futures-profile.md) | |
+| [Futures Setups (experimental)](./indicators/futures-setups.md) | |
 
-## Indicator documentation
+The guides explain each reference, interpretation, input, data limitation and alert behavior. Options indicators operate on the underlying stock or ETF, not the individual contract.
 
-### Options underlyings
+## Technical reference
 
-- [Options Levels](./indicators/options-levels.md)
-- [Options Context](./indicators/options-context.md)
-
-### Index futures
-
-- [Futures Levels](./indicators/futures-levels.md)
-- [Futures Context](./indicators/futures-context.md)
-- [Futures Profile](./indicators/futures-profile.md)
-- [Futures Setups](./indicators/futures-setups.md) — beta daily and research builds
-
-## Technical documentation
-
-- [Architecture and design boundaries](./architecture.md)
-- [Meridian visual and interaction standard](./design-system.md)
-- [Data integrity, confirmation and repainting](./data-integrity.md)
-- [Troubleshooting](./troubleshooting.md)
-
-Versions and status are maintained in [`manifest.json`](../manifest.json). Source files use durable, versionless paths so documentation links remain valid across normal updates.
+- [Architecture](./architecture.md)
+- [Data integrity](./data-integrity.md)
+- [Visual design](./design-system.md)
+- [Performance](./pine-performance.md)
+- [Development and experimental indicators](../development/README.md)
+- [Native SDK playground](./development/vela-development.md)
+- [Native infrastructure](./development/native-infrastructure.md)
+- [Native Futures Levels](./development/futures-levels-vela.md)
+- [Archived engineering reports](./archive/README.md)

@@ -1,24 +1,70 @@
+
 # Operating systems
 .DS_Store
 Thumbs.db
+Desktop.ini
 
-# Editors
+# Editors and IDEs
 .vscode/
 .idea/
 *.swp
+*.swo
+
+# Node.js and TypeScript
+node_modules/
+.npm/
+.pnpm-store/
+.yarn/cache/
+.yarn/unplugged/
+
+# Build artifacts
+dist/
+build/
+out/
+*.tsbuildinfo
+
+# Testing and coverage
+coverage/
+.nyc_output/
+
+# Bundler and development caches
+.vite/
+.cache/
+.parcel-cache/
+.turbo/
+.eslintcache
+
+# Package manager logs
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
 
 # Python validation artifacts
 __pycache__/
 *.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.venv/
+venv/
+*.egg-info/
+
+# Environment variables and credentials
+.env
+.env.*
+!.env.example
+!.env.template
+secrets/
+private/
+*.pem
+*.key
 
 # Temporary and local files
 *.tmp
 *.bak
 *.log
-.env
-.env.*
-secrets/
-private/
+*.local
 
 # Local archives and exports
 *.zip

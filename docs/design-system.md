@@ -1,55 +1,34 @@
 # Meridian visual and interaction standard
 
-[← Documentation index](./README.md)
+The suite uses dark panels, muted hues and thin secondary lines. Futures and Options have related but distinct palettes; bullish/support and bearish/resistance are always identified by text as well as color.
 
-The public catalog uses one visual language so a user can move between indicators without relearning colors, object states or dashboard conventions.
+| Role | Futures | Options |
+|---|---|---|
+| Header / accent | `#8B73C9` | `#9365DF` |
+| Secondary / confidence | `#C8BCE9` | `#D5C5FA` |
+| Bullish / support | `#B6A0E6` | `#BBA0FF` |
+| Bearish / resistance | `#C77DAA` | `#DA87B4` |
+| Information | `#A5A6C7` | `#ADA4E9` |
+| Neutral | `#A3A6B4` | `#B1AFBD` |
+| Warning | `#D8B477` | `#E0B97B` |
+| Panel | `#111119` | `#13111B` |
+| Border | `#343240` | `#40354F` |
+| Text | `#ECEAF2` | `#F5F1FB` |
+| Options daily / weekly VWAP | — | `#B66CFA` / `#D7CDEF` |
 
-## Semantic palette
+These are default Pine color inputs. Native previews are migrated but retain their earlier presentation pending the native feature ports.
 
-| Meaning | Default |
-|---|---|
-| Brand / dashboard header | `#8B5CF6` |
-| Bullish / support | `#2DD4BF` |
-| Bearish / resistance | `#F87171` |
-| Information / POC | `#38BDF8` |
-| Neutral | `#94A3B8` |
-| Pending / developing | `#A1A1AA` |
-| Warning | `#FBBF24` |
-| Panel background | `#090E17` |
-| Panel border | `#334155` |
-| Primary text | `#F8FAFC` |
-| Secondary accent | `#C4B5FD` |
+## Display policy
 
-Colors remain configurable where the script exposes theme inputs, but these defaults carry the same meaning across the catalog.
+- Default HUD headers contain the indicator's own name; Setups explicitly says Experimental.
+- Default panels prioritize immediately interpretable readings and data integrity. Details, raw scores and research data are opt-in.
+- Preserve plot identities used by alerts and Data Window wherever practical. Show the actual duration of a range. Do not imply unavailable evidence is zero.
+- Confirmed lines, developing references and projected references should remain distinguishable. Use line labels, restrained fills and spacing rather than color alone.
+- Compatible rendering favors ordinary plots and independent persistent drawing handles. Hosted drawing persistence remains a manual validation requirement.
+- Display settings must not alter qualification mathematics unless the relevant analytical input is explicitly changed. Daily and research Setups qualification must remain equivalent.
 
-## Drawing states
+Data states: `LIVE` is developing, `CONFIRMED` describes an observed confirmed state, and `STALE / CLOSED` denotes old data rather than verified exchange closure. Missing/incomplete data warnings take precedence where implemented. Individual guide files document remaining differences.
 
-- **Confirmed:** solid line or confirmed semantic color.
-- **Developing:** dashed line and/or muted fill.
-- **Projected:** dotted line.
-- **Potential / building:** neutral gray, typically about 90–94% transparent.
-- **Confirmed zone:** semantic support/bull or resistance/bear color, typically about 82–88% transparent.
-- **Invalidated / expired:** muted gray, typically about 92–96% transparent, with geometry frozen at resolution.
-- **Resolved:** drawings stop extending when the event completes whenever the model has an objective terminal bar.
+## A8.1 refinements
 
-## Text and dashboards
-
-Normal text defaults to **Small** and can be changed in each indicator's settings. Dashboards are fixed to the top-right corner, use a restrained two-column layout where practical, and do not display the script version.
-
-Every dashboard header follows:
-
-```text
-Meridian -- NAME
-```
-
-Normal dashboards expose the primary answer, not implementation details. Scores, component breakdowns and rejected candidates belong in tooltips, the Data Window or research-only views.
-
-## Live and confirmed data
-
-Where relevant, Meridian distinguishes:
-
-- `LIVE` — an open realtime bar is still developing;
-- `CONFIRMED` — the displayed state comes from confirmed data;
-- `STALE / CLOSED` — the chart's last available bar is old relative to wall-clock time.
-
-Higher-timeframe values used as persistent historical evidence use completed source bars unless a feature explicitly documents a developing preview.
+Options Context uses thinner, softer purple/magenta directional lines, a subdued confidence line and brighter relative-volume columns. Options Levels uses muted mint `#82C5A5` for support/lower bands and rose `#E49A9F` for resistance/upper bands; daily and weekly VWAP remain purple/lilac. Options HUDs omit data-age status, but availability and confirmation safeguards remain. Futures Profile defaults to a bounded price-aligned TPO histogram, with compatible tables available as a fallback.

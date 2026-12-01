@@ -1,0 +1,20 @@
+{
+  "name": "@vaelorn/meridian-vela-preview",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "license": "MPL-2.0",
+  "scripts": {
+    "test": "tsc -p tsconfig.core.json && node --test src/typescript/tests/*.test.mjs",
+    "typecheck": "tsc -p tsconfig.json",
+    "dev": "vite development/playground --host 127.0.0.1",
+    "build:playground": "vite build development/playground --outDir ../../dist/playground --emptyOutDir"
+  },
+  "dependencies": {
+    "@luxalgo/vela": "0.10.19"
+  },
+  "devDependencies": {
+    "typescript": "5.8.3",
+    "vite": "8.4.0"
+  }
+}

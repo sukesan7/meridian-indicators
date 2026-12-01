@@ -1,0 +1,42 @@
+//@version=6
+indicator("Meridian - Footprint Integrity Audit", overlay=false)
+int ticks = input.int(100, "Ticks per row", minval=1)
+footprint fp = request.footprint(ticks, 70, 300)
+bool available = not na(fp)
+float delta = na
+float buy = na
+float sell = na
+float rowBuy = na
+float rowSell = na
+int count = 0
+int buyImb = 0
+int sellImb = 0
+if available
+    buy := footprint.buy_volume(fp)
+    sell := footprint.sell_volume(fp)
+    delta := footprint.delta(fp)
+    rowBuy := 0.0
+    rowSell := 0.0
+    array<volume_row> rows = footprint.rows(fp)
+    count := array.size(rows)
+    for row in rows
+        rowBuy += volume_row.buy_volume(row)
+        rowSell += volume_row.sell_volume(row)
+        buyImb += volume_row.has_buy_imbalance(row) ? 1 : 0
+        sellImb += volume_row.has_sell_imbalance(row) ? 1 : 0
+bool match = available and count > 0 and math.abs(rowBuy - buy) <= math.max(0.000001, math.abs(buy) * 0.000001) and math.abs(rowSell - sell) <= math.max(0.000001, math.abs(sell) * 0.000001) and math.abs(delta - (buy - sell)) <= math.max(0.000001, (buy + sell) * 0.000001)
+plot(delta, "Delta", color=delta >= 0 ? color.teal : color.red, style=plot.style_columns)
+plot(count, "Rows", display=display.data_window)
+plot(buyImb, "Buy imbalances", display=display.data_window)
+plot(sellImb, "Sell imbalances", display=display.data_window)
+plot(available ? (match ? 1 : 0) : na, "Integrity (1=pass)", display=display.data_window)
+var table hud = table.new(position.top_right, 2, 4, bgcolor=color.rgb(15, 20, 30))
+if barstate.islast
+    table.cell(hud, 0, 0, "Data / rows", text_color=color.white)
+    table.cell(hud, 1, 0, available ? str.tostring(count) : "Unavailable", text_color=color.white)
+    table.cell(hud, 0, 1, "Buy / sell imbalances", text_color=color.white)
+    table.cell(hud, 1, 1, str.tostring(buyImb) + " / " + str.tostring(sellImb), text_color=color.white)
+    table.cell(hud, 0, 2, "Row integrity", text_color=color.white)
+    table.cell(hud, 1, 2, available ? (match ? "PASS" : "MISMATCH") : "N/A", text_color=match ? color.lime : color.orange)
+    table.cell(hud, 0, 3, "Delta", text_color=color.white)
+    table.cell(hud, 1, 3, str.tostring(delta), text_color=color.white)
